@@ -212,8 +212,10 @@ class NotificationsPlugin : Plugin(), NotificationReceiver.NotificationListener 
             }
         }
 
-        if ("org.kde.kdeconnect_tp" == packageName || "org.kde.kdeconnect_tp.debug" == packageName) {
-            // Don't send our own notifications
+        val ownBasePackage = context.packageName.replaceFirst(Regex("\\.debug$"), "")
+        val notifBasePackage = packageName.replaceFirst(Regex("\\.debug$"), "")
+        if (notifBasePackage == ownBasePackage) {
+            // Don't forward our own notifications
             return
         }
 
