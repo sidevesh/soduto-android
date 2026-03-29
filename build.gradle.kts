@@ -39,7 +39,7 @@ android {
     namespace = "org.kde.kdeconnect_tp"
     compileSdk = 37
     defaultConfig {
-        applicationId = "org.kde.kdeconnect_tp"
+        applicationId = "com.thenoton.soduto"
         minSdk = 23 // https://apilevels.com/
         targetSdk = 37
         versionCode = 13706
