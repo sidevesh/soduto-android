@@ -239,7 +239,7 @@ class NotificationsPlugin : Plugin(), NotificationReceiver.NotificationListener 
 
         val np = NetworkPacket(PACKET_TYPE_NOTIFICATION)
 
-        val appIcon = extractIcon(statusBarNotification, notification)
+        val appIcon = SodutoNotificationsHelper.extractIcon(context, statusBarNotification, notification) { drawableToBitmap(it) }
 
         if (appIcon != null && !appDatabase.getPrivacy(packageName, AppDatabase.PrivacyOptions.BLOCK_IMAGES)) {
             val iconBytes = getIconBytes(appIcon)
