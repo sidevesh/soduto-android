@@ -249,7 +249,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         setSummary(R.string.settings_export_logs_text)
         onPreferenceClickListener = Preference.OnPreferenceClickListener {
             try {
-                exportLogs.launch(CreateFileParams("text/plain", "kdeconnect-log.txt"))
+                exportLogs.launch(CreateFileParams("text/plain", "soduto-log.txt"))
             } catch (_: ActivityNotFoundException) {
                 Toast.makeText(context, R.string.no_file_browser, Toast.LENGTH_SHORT).show()
             }
@@ -267,7 +267,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 val process = Runtime.getRuntime().exec(arrayOf("logcat", "-d"))
                 process.inputStream.reader(Charsets.UTF_8).use { reader ->
                     output.writer(Charsets.UTF_8).use { writer ->
-                        writer.write("KDE Connect ${BuildConfig.VERSION_NAME}\n")
+                        writer.write("Soduto ${BuildConfig.VERSION_NAME}\n")
                         writer.write("Android ${Build.VERSION.RELEASE} (${Build.MANUFACTURER} ${Build.MODEL})\n")
                         reader.copyTo(writer)
                     }
