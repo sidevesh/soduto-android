@@ -7,6 +7,9 @@
 package org.kde.kdeconnect.ui.compose.screen.about
 
 import android.content.ClipData
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.content.ClipboardManager
 import android.os.SystemClock
 import android.widget.Toast
@@ -149,8 +152,9 @@ private fun AppInfoCard(
             Image(
                 painter = painterResource(id = aboutData.icon),
                 contentDescription = null,
-                modifier = Modifier.size(52.dp)
+                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(11.dp))
             )
+            Spacer(modifier = Modifier.width(12.dp))
 
             Column(
                 modifier = Modifier.align(Alignment.CenterVertically)

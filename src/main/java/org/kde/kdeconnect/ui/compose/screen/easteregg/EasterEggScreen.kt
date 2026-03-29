@@ -51,7 +51,7 @@ import org.kde.kdeconnect_tp.R
 import kotlin.math.PI
 import kotlin.math.atan2
 
-private val KDE_ICON_BACKGROUND_COLOR = Color(29, 153, 243)
+private val KDE_ICON_BACKGROUND_COLOR = Color(146, 201, 84)
 private val KONQI_BACKGROUND_COLOR = Color(191, 255, 0)
 
 @Composable
@@ -62,7 +62,7 @@ fun EasterEggScreen() {
     val accelerometer = remember { sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) }
 
     var currentAngle by remember { mutableFloatStateOf(0f) }
-    var currentIcon by remember { mutableIntStateOf(R.drawable.ic_kde_48dp) }
+    var currentIcon by remember { mutableIntStateOf(R.drawable.ic_launcher_foreground) }
     var backgroundColor by remember { mutableStateOf(KDE_ICON_BACKGROUND_COLOR) }
 
     val animatedRotation by animateFloatAsState(

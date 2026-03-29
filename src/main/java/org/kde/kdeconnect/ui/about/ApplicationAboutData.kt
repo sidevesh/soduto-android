@@ -24,6 +24,7 @@ val applicationAboutData = AboutData(
         authors = listOf(
             // Have you made some contributions and think your name should be here? Open a MR to add yourself to the list :)
             AboutPerson("Albert Vaca Cintora", R.string.maintainer_and_developer, "albertvaka+kde@gmail.com"),
+            AboutPerson("Sannidhya Roy", R.string.sannidhya_roy_task, "sannidhya@thenoton.com"),
             AboutPerson("Aleix Pol", R.string.developer, "aleixpol@kde.org"),
             AboutPerson("Inoki Shaw", R.string.apple_support, "veyx.shaw@gmail.com"),
             AboutPerson("Matthijs Tijink", R.string.developer, "matthijstijink@gmail.com"),
