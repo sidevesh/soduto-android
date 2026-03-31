@@ -8,9 +8,6 @@ package org.kde.kdeconnect.plugins.remotekeyboardime
 
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
-import android.inputmethodservice.Keyboard
-import android.inputmethodservice.KeyboardView
-import android.inputmethodservice.KeyboardView.OnKeyboardActionListener
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -20,39 +17,25 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.annotation.VisibleForTesting
-import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import org.kde.kdeconnect.extensions.setupBottomPadding
 import org.kde.kdeconnect.ui.MainActivity
 import org.kde.kdeconnect.ui.PluginSettingsActivity
 import org.kde.kdeconnect_tp.R
 
-open class RemoteKeyboardService :
-    InputMethodService(),
-    OnKeyboardActionListener {
+open class RemoteKeyboardService : InputMethodService() {
 
     /**
      * Whether this InputMethod is currently visible.
      */
     var visible: Boolean = false
 
-    private var inputView: KeyboardView? = null
+    private var inputView: SodutoRemoteKeyboardView? = null
 
     val handler: Handler = Handler(Looper.getMainLooper())
 
     fun updateInputView() {
-        val view = inputView ?: return
-        val currentKeyboard = view.keyboard ?: return
-        val keys = currentKeyboard.keys ?: return
-        val connected = RemoteKeyboardIMEPlugin.isConnected()
-//        Log.d("RemoteKeyboardService", "Updating keyboard connection icon, connected=" + connected);
-        val disconnectedIcon = R.drawable.ic_phonelink_off_36dp
-        val connectedIcon = R.drawable.ic_phonelink_36dp
-        val statusKeyIdx = 3
-        if (statusKeyIdx < keys.size) {
-            keys[statusKeyIdx].icon = ContextCompat.getDrawable(this, if (connected) connectedIcon else disconnectedIcon)
-            view.invalidateKey(statusKeyIdx)
-        }
+        inputView?.updateConnectionStatus(RemoteKeyboardIMEPlugin.isConnected())
     }
 
     override fun onCreate() {
@@ -71,10 +54,8 @@ open class RemoteKeyboardService :
 
     override fun onCreateInputView(): View {
 //        Log.d("RemoteKeyboardService", "onCreateInputView connected=" + RemoteKeyboardPlugin.isConnected());
-        val view = KeyboardView(this, null).apply {
-            keyboard = Keyboard(this@RemoteKeyboardService, R.xml.remotekeyboardplugin_keyboard)
-            isPreviewEnabled = false
-            setOnKeyboardActionListener(this@RemoteKeyboardService)
+        val view = SodutoRemoteKeyboardView(this).apply {
+            onKeyPressListener = SodutoRemoteKeyboardView.OnKeyPressListener { onPress(it) }
             // targetSdk 35+ draws the IME edge-to-edge, so keep the keys above the navigation bar
             setupBottomPadding()
         }
@@ -115,7 +96,7 @@ open class RemoteKeyboardService :
         window?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    override fun onPress(primaryCode: Int) {
+    fun onPress(primaryCode: Int) {
         when (primaryCode) {
             0 -> { // "hide keyboard"
                 requestHideSelf(0)
@@ -158,20 +139,6 @@ open class RemoteKeyboardService :
             }
         }
     }
-
-    override fun onKey(primaryCode: Int, keyCodes: IntArray?) { }
-
-    override fun onText(text: CharSequence?) { }
-
-    override fun swipeRight() { }
-
-    override fun swipeLeft() { }
-
-    override fun swipeDown() { }
-
-    override fun swipeUp() { }
-
-    override fun onRelease(primaryCode: Int) { }
 
     companion object {
         /**
