@@ -45,6 +45,7 @@ import org.kde.kdeconnect_tp.databinding.FragmentNotificationFilterBinding
 class NotificationsSettingsFragment : PluginSettingsFragment() {
 
     private lateinit var appDatabase: AppDatabase
+    private var sodutoIconRowController: SodutoNotificationFilterController? = null
     private var _binding: FragmentNotificationFilterBinding? = null
     private val binding get() = _binding!!
 
@@ -108,6 +109,8 @@ class NotificationsSettingsFragment : PluginSettingsFragment() {
 
         val context = requireContext()
         appDatabase = AppDatabase.getInstance(context)
+
+        sodutoIconRowController = SodutoNotificationFilterController(requireActivity(), binding).also { it.configure() }
 
         ThreadHelper.runOnNewThread {
             val packageManager = context.packageManager

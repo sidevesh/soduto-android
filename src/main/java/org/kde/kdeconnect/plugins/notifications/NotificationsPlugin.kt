@@ -12,6 +12,7 @@ import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.graphics.Bitmap
@@ -53,6 +54,7 @@ class NotificationsPlugin : Plugin(), NotificationReceiver.NotificationListener 
     private val currentNotifications = HashSet<String>()
     // Here we will map every notification to it's icon(hash)
     private val notificationsIcons = HashMap<String, String>()
+    private val iconPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> notificationsIcons.clear() }
     private val postedNotifications = HashSet<String>()
     private val pendingIntents = HashMap<String, RepliableNotification>()
     private val pendingActions = mutableMapOf<String, MutableList<Notification.Action>>()
@@ -82,6 +84,9 @@ class NotificationsPlugin : Plugin(), NotificationReceiver.NotificationListener 
 
     override fun onCreate() {
         appDatabase = AppDatabase.getInstance(context)
+
+        context.getSharedPreferences(SodutoNotificationsHelper.PREFS_ICON, Context.MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(iconPrefsListener)
         keyguardManager = context.getSystemService<KeyguardManager>()!!
         mainHandler = Handler(Looper.getMainLooper())
         NotificationReceiver.RunCommand(context) { service ->
@@ -90,6 +95,8 @@ class NotificationsPlugin : Plugin(), NotificationReceiver.NotificationListener 
     }
 
     override fun onDestroy() {
+        context.getSharedPreferences(SodutoNotificationsHelper.PREFS_ICON, Context.MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(iconPrefsListener)
         currentNotifications.clear()
         notificationsIcons.clear()
         pendingIntents.clear()
