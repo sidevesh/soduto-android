@@ -33,6 +33,12 @@ class SystemVolumePlugin : Plugin() {
 
     override val keepAliveWhenUnreachable: Boolean = true
 
+    override fun onCreate() {
+        val np = NetworkPacket(PACKET_TYPE_SYSTEMVOLUME_REQUEST)
+        np["requestSinks"] = true
+        device.sendPacket(np)
+    }
+
     override fun onPacketReceived(np: NetworkPacket): Boolean {
         if ("sinkList" in np) {
             val newSinkMap = LinkedHashMap<String, Sink>()
