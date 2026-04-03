@@ -101,7 +101,9 @@ class ClipboardPlugin : Plugin() {
 
 
     override fun onCreate() {
-        ClipboardListener.instance(context).registerObserver(observer)
+        val listener = ClipboardListener.instance(context)
+        listener.startLogcatMonitoringIfNeeded()
+        listener.registerObserver(observer)
         sendConnectPacket()
     }
 
