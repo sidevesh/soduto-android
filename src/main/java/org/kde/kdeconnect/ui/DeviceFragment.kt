@@ -38,6 +38,7 @@ import org.kde.kdeconnect.helpers.security.SslHelper
 import org.kde.kdeconnect.plugins.Plugin
 import org.kde.kdeconnect.plugins.battery.BatteryPlugin
 import org.kde.kdeconnect.plugins.connectivityreport.ConnectivityReportPlugin
+import org.kde.kdeconnect.plugins.lock.LockPlugin
 import org.kde.kdeconnect.ui.compose.KdeTheme
 import org.kde.kdeconnect.ui.compose.screen.device.DeviceErrorScreen
 import org.kde.kdeconnect.ui.compose.screen.device.DevicePairingScreen
@@ -361,6 +362,7 @@ class DeviceFragment : BaseFragment<ActivityDeviceBinding>() {
     private fun displayBatteryInfoIfPossible() {
         val batteryPlugin = device?.getPlugin<BatteryPlugin>()
         val connectivityPlugin = device?.getPlugin<ConnectivityReportPlugin>()
+        val isLocked = device?.getPlugin<LockPlugin>()?.remoteIsLocked == true
 
         val batteryInfo = batteryPlugin?.remoteBatteryInfo
         val batteryStatus = if (batteryInfo != null) {
@@ -394,6 +396,12 @@ class DeviceFragment : BaseFragment<ActivityDeviceBinding>() {
             else -> null
         }
 
-        setActionBarSubtitle(fullSubtitle)
+        val subtitle = when {
+            !isLocked -> fullSubtitle
+            fullSubtitle != null -> activity?.getString(R.string.device_status_locked_battery, fullSubtitle)
+            else -> activity?.getString(R.string.device_status_locked)
+        }
+
+        setActionBarSubtitle(subtitle)
     }
 }
