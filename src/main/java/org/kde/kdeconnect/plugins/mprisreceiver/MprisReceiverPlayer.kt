@@ -5,6 +5,7 @@
  */
 package org.kde.kdeconnect.plugins.mprisreceiver
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -12,15 +13,24 @@ import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.support.v4.media.session.MediaControllerCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
 import android.util.Pair
 import androidx.core.net.toUri
 import java.io.ByteArrayOutputStream
 
 internal class MprisReceiverPlayer(
-    private val controller: MediaController,
+    val controller: MediaController,
     val name: String,
+    context: Context,
     private val onChanged: (MprisReceiverPlayer) -> Unit,
 ) {
+    private val compatController = MediaControllerCompat(
+        context,
+        MediaSessionCompat.Token.fromToken(controller.sessionToken)
+    )
+
     /**
      * Immutable snapshot of the current album art. Updated on the main thread but read from
      * other threads, so it is swapped as a whole to keep the url and bitmap consistent.
@@ -215,6 +225,39 @@ internal class MprisReceiverPlayer(
         controller.transportControls.stop()
     }
 
+    fun seek(offsetUs: Long) {
+        val newPosition = (position + offsetUs / 1000).coerceAtLeast(0)
+        controller.transportControls.seekTo(newPosition)
+    }
+
+    fun setShuffle(shuffle: Boolean) {
+        compatController.transportControls.setShuffleMode(
+            if (shuffle) PlaybackStateCompat.SHUFFLE_MODE_ALL else PlaybackStateCompat.SHUFFLE_MODE_NONE
+        )
+    }
+
+    fun setLoopStatus(status: String) {
+        val repeatMode = when (status) {
+            "Track" -> PlaybackStateCompat.REPEAT_MODE_ONE
+            "Playlist" -> PlaybackStateCompat.REPEAT_MODE_ALL
+            else -> PlaybackStateCompat.REPEAT_MODE_NONE
+        }
+        compatController.transportControls.setRepeatMode(repeatMode)
+    }
+
+    val shuffle: Boolean
+        get() {
+            val mode = compatController.shuffleMode
+            return mode == PlaybackStateCompat.SHUFFLE_MODE_ALL || mode == PlaybackStateCompat.SHUFFLE_MODE_GROUP
+        }
+
+    val loopStatus: String
+        get() = when (compatController.repeatMode) {
+            PlaybackStateCompat.REPEAT_MODE_ONE -> "Track"
+            PlaybackStateCompat.REPEAT_MODE_ALL, PlaybackStateCompat.REPEAT_MODE_GROUP -> "Playlist"
+            else -> "None"
+        }
+
     var volume: Int
         get() {
             val info = controller.playbackInfo
@@ -235,6 +278,39 @@ internal class MprisReceiverPlayer(
         }
         set(position) {
             controller.transportControls.seekTo(position)
+        }
+
+    fun seek(offsetUs: Long) {
+        val newPosition = (position + offsetUs / 1000).coerceAtLeast(0)
+        controller.transportControls.seekTo(newPosition)
+    }
+
+    fun setShuffle(shuffle: Boolean) {
+        compatController.transportControls.setShuffleMode(
+            if (shuffle) PlaybackStateCompat.SHUFFLE_MODE_ALL else PlaybackStateCompat.SHUFFLE_MODE_NONE
+        )
+    }
+
+    fun setLoopStatus(status: String) {
+        val repeatMode = when (status) {
+            "Track" -> PlaybackStateCompat.REPEAT_MODE_ONE
+            "Playlist" -> PlaybackStateCompat.REPEAT_MODE_ALL
+            else -> PlaybackStateCompat.REPEAT_MODE_NONE
+        }
+        compatController.transportControls.setRepeatMode(repeatMode)
+    }
+
+    val shuffle: Boolean
+        get() {
+            val mode = compatController.shuffleMode
+            return mode == PlaybackStateCompat.SHUFFLE_MODE_ALL || mode == PlaybackStateCompat.SHUFFLE_MODE_GROUP
+        }
+
+    val loopStatus: String
+        get() = when (compatController.repeatMode) {
+            PlaybackStateCompat.REPEAT_MODE_ONE -> "Track"
+            PlaybackStateCompat.REPEAT_MODE_ALL, PlaybackStateCompat.REPEAT_MODE_GROUP -> "Playlist"
+            else -> "None"
         }
 
     val length: Long

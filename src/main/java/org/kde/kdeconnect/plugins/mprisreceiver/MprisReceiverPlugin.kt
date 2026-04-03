@@ -6,11 +6,14 @@
 package org.kde.kdeconnect.plugins.mprisreceiver
 
 import android.content.ComponentName
+import android.database.ContentObserver
+import android.media.AudioManager
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.MediaSessionManager.OnActiveSessionsChangedListener
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import androidx.core.content.getSystemService
 import androidx.fragment.app.DialogFragment
@@ -29,6 +32,8 @@ class MprisReceiverPlugin : Plugin() {
     private val players = ConcurrentHashMap<String, MprisReceiverPlayer>()
 
     private var mediaSessionChangeListener = MediaSessionChangeListener()
+    private var streamVolumeObserver: ContentObserver? = null
+    private var lastKnownStreamVolume = -1
 
     override fun onCreate() {
         val manager = context.getSystemService<MediaSessionManager>()!!
@@ -44,11 +49,31 @@ class MprisReceiverPlugin : Plugin() {
             )
         )
         sendPlayerList()
+
+        context.getSystemService<AudioManager>()?.let { audioManager ->
+            lastKnownStreamVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                    if (current == lastKnownStreamVolume) return
+                    lastKnownStreamVolume = current
+                    for (player in players.values.toList()) {
+                        if (player.controller.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_LOCAL) {
+                            sendMetadata(player)
+                        }
+                    }
+                }
+            }
+            context.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, observer)
+            streamVolumeObserver = observer
+        }
     }
 
     override fun onDestroy() {
         val manager = context.getSystemService<MediaSessionManager>()!!
         manager.removeOnActiveSessionsChangedListener(mediaSessionChangeListener)
+        streamVolumeObserver?.let { context.contentResolver.unregisterContentObserver(it) }
+        streamVolumeObserver = null
         releasePlayers()
     }
 
@@ -90,6 +115,18 @@ class MprisReceiverPlugin : Plugin() {
         if (np.has("SetPosition")) {
             val position = np.getLong("SetPosition", 0)
             player.position = position
+        }
+
+        if (np.has("Seek")) {
+            player.seek(np.getLong("Seek", 0))
+        }
+
+        if (np.has("setShuffle")) {
+            player.setShuffle(np.getBoolean("setShuffle"))
+        }
+
+        if (np.has("setLoopStatus")) {
+            player.setLoopStatus(np.getString("setLoopStatus", "None"))
         }
 
         if (np.has("setVolume")) {
@@ -137,7 +174,7 @@ class MprisReceiverPlugin : Plugin() {
         if (controller.packageName == context.packageName) return
 
         val playerName = appNameLookup(context, controller.packageName)
-        val player = MprisReceiverPlayer(controller, playerName, ::sendMetadata)
+        val player = MprisReceiverPlayer(controller, playerName, context, ::sendMetadata)
         // Release the player we replace, if any, so its callback doesn't stay registered
         players.put(player.name, player)?.release()
     }
@@ -196,6 +233,8 @@ class MprisReceiverPlugin : Plugin() {
         np["canRewind"] = player.canRewind()
         np["canSeek"] = player.canSeek()
         np["rate"] = player.playbackRate()
+        np["shuffle"] = player.shuffle
+        np["loopStatus"] = player.loopStatus
         np["volume"] = player.volume
         np["albumArtUrl"] = player.art?.url ?: ""
         device.sendPacket(np)
