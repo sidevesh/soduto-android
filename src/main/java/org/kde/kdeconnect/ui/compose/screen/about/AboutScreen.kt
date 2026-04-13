@@ -58,6 +58,7 @@ import org.kde.kdeconnect.ui.about.AboutPerson
 import org.kde.kdeconnect.ui.about.applicationAboutData
 import org.kde.kdeconnect.ui.compose.KdeTheme
 import org.kde.kdeconnect.ui.compose.components.KdeThemePreviews
+import org.kde.kdeconnect_tp.BuildConfig
 import org.kde.kdeconnect_tp.R
 
 @Composable
@@ -167,6 +168,11 @@ private fun AppInfoCard(
                     text = stringResource(id = R.string.version, aboutData.versionName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = stringResource(id = R.string.based_on_kde_connect, BuildConfig.KDE_VERSION),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
             }
         }

@@ -29,6 +29,16 @@ plugins {
 
 val licenseResDir = "$projectDir/build/dependency-license-res"
 
+// Soduto version (independent of upstream KDE Connect versioning)
+// Scheme: major × 10000 + minor × 100 + patch (e.g. 4.0.0 = 40000, 4.1.0 = 40100).
+// Coordinated with Soduto macOS at the major version level.
+val sodutoVersion = "4.0.0"
+val sodutoVersionCode = 40000
+
+// Upstream KDE Connect Android base this build tracks.
+// Update this when rebasing onto a new upstream release.
+val kdeVersion = "1.37.6"
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_11
@@ -42,8 +52,9 @@ android {
         applicationId = "com.thenoton.soduto"
         minSdk = 23 // https://apilevels.com/
         targetSdk = 37
-        versionCode = 13706
-        versionName = "1.37.6"
+        versionCode = sodutoVersionCode
+        versionName = sodutoVersion
+        buildConfigField("String", "KDE_VERSION", "\"$kdeVersion\"")
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
     buildFeatures {
