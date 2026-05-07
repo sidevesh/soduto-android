@@ -58,6 +58,18 @@ class MouseReceiverPlugin : Plugin() {
         val isSingleRelease = np.getBoolean("singlerelease", false)
         val isScroll = np.getBoolean("scroll", false)
 
+        // Soduto extension: discrete long-press (context menu) without starting a drag
+        if (np.getBoolean("longclick", false)) {
+            return KdeConnectAccessibilityService.instance?.longClick() ?: false
+        }
+
+        // Soduto extension: named action field for hardware-button equivalents
+        when (np.getString("action", "")) {
+            "power" -> return KdeConnectAccessibilityService.instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) ?: false
+            "volume_up" -> return KdeConnectAccessibilityService.instance?.volumeUp() ?: false
+            "volume_down" -> return KdeConnectAccessibilityService.instance?.volumeDown() ?: false
+        }
+
         when {
             isSingleClick -> {
                 KdeConnectAccessibilityService.instance?.click()

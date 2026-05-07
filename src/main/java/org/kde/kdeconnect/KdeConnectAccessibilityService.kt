@@ -12,6 +12,7 @@ import android.accessibilityservice.GestureDescription.StrokeDescription
 import android.content.res.Configuration
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -198,6 +199,17 @@ open class KdeConnectAccessibilityService : AccessibilityService() {
     }
 
     @RequiresApi(api = Build.VERSION_CODES.O)
+    // Soduto extension: hardware volume key equivalents for the mousepad "action" field
+    fun volumeUp(): Boolean = adjustMusicVolume(AudioManager.ADJUST_RAISE)
+
+    fun volumeDown(): Boolean = adjustMusicVolume(AudioManager.ADJUST_LOWER)
+
+    private fun adjustMusicVolume(direction: Int): Boolean {
+        val audioManager = getSystemService<AudioManager>() ?: return false
+        audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+        return true
+    }
+
     fun longClickSwipe(): Boolean {
         return if (isSwiping()) {
             stopSwipe()
