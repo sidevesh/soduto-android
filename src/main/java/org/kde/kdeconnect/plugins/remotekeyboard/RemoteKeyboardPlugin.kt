@@ -218,8 +218,9 @@ class RemoteKeyboardPlugin : Plugin() {
 
                 SpecialKeys.ENTER -> keyInput(focus, "\n")
 
-                // We already get the letters capitalized or as special characters.
-                SpecialKeys.NO_KEY -> keyInput(focus, key)
+                // Standard clients already send the letters capitalized or as special characters;
+                // a sibling client sends the raw key and leaves applying shift to us.
+                SpecialKeys.NO_KEY -> keyInput(focus, if (device.isSiblingClient) SodutoRemoteKeyboardHelper.applyShift(key) else key)
 
                 else -> {}
             }

@@ -24,6 +24,7 @@ import org.kde.kdeconnect.NetworkPacket
 import org.kde.kdeconnect.plugins.Plugin
 import org.kde.kdeconnect.plugins.PluginFactory
 import org.kde.kdeconnect.plugins.remotekeyboard.RemoteKeyboardPlugin
+import org.kde.kdeconnect.plugins.remotekeyboard.SodutoRemoteKeyboardHelper
 import org.kde.kdeconnect.ui.PluginSettingsFragment
 import org.kde.kdeconnect.ui.StartActivityAlertDialogFragment
 import org.kde.kdeconnect_tp.R
@@ -183,8 +184,13 @@ class RemoteKeyboardIMEPlugin : Plugin(), SharedPreferences.OnSharedPreferenceCh
             return inputConn.performContextMenuAction(android.R.id.selectAll)
         }
 
-        //Log.d(TAG, "Committing visible key '$key'");
-        inputConn.commitText(key, key.length)
+        // Soduto macOS sends the raw base key + separate modifier flags ("c" + shift:true).
+        // Standard KDE Connect clients pre-apply modifiers ("C" already).
+        // When the peer is a sibling client, apply shift ourselves so both physical and
+        // on-screen keyboard give the same result. Pre-shifted keys pass through unchanged.
+        val text = if (shift && device.isSiblingClient) SodutoRemoteKeyboardHelper.applyShift(key) else key
+        //Log.d(TAG, "Committing visible key '$text'");
+        inputConn.commitText(text, text.length)
         return true
     }
 
