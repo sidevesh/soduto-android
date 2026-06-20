@@ -41,6 +41,8 @@ class FindMyPhonePlugin : Plugin() {
     private lateinit var audioManager: AudioManager
     private lateinit var powerManager: PowerManager
     private lateinit var flashlightManager: FlashlightManager
+    private lateinit var ringTimeout: SodutoRingTimeout
+    private lateinit var ringStopper: SodutoRingStopper
     private var mediaPlayer: MediaPlayer? = null
     private var previousVolume: Int = -1
     private val notificationId: Int = SystemClock.elapsedRealtime().toInt()
@@ -61,6 +63,10 @@ class FindMyPhonePlugin : Plugin() {
         audioManager = context.getSystemService<AudioManager>()!!
         powerManager = context.getSystemService<PowerManager>()!!
         flashlightManager = FlashlightManager(context)
+        // Stop ringing by itself after a while so a lost device can't ring forever (Find My Device parity)
+        ringTimeout = SodutoRingTimeout { stopRinging() }
+        // Let a power-button press silence the ring like an incoming call
+        ringStopper = SodutoRingStopper(context) { stopRinging() }
 
         val ringtoneString = preferences.getString(context.getString(R.string.findmyphone_preference_key_ringtone), "")
 
@@ -102,6 +108,8 @@ class FindMyPhonePlugin : Plugin() {
     }
 
     override fun onDestroy() {
+        ringTimeout.cancel()
+        ringStopper.stop()
         if (mediaPlayer?.isPlaying == true) {
             stopPlaying()
         }
@@ -111,39 +119,48 @@ class FindMyPhonePlugin : Plugin() {
     }
 
     override fun onPacketReceived(np: NetworkPacket): Boolean {
+        // Ring/flash immediately so the device can be located by sound; the notification
+        // below is only there to let the user silence it again once found.
+        startPlaying()
+        startFlashing()
+
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || LifecycleHelper.isInForeground) {
             val intent = Intent(context, FindMyPhoneActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 putExtra(FindMyPhoneActivity.EXTRA_DEVICE_ID, device.deviceId)
             }
             context.startActivity(intent)
-        } else {
-            if (powerManager.isInteractive) {
-                startPlaying()
-                startFlashing()
-                showBroadcastNotification()
-            } else {
-                showActivityNotification()
-            }
+        } else if (powerManager.isInteractive) {
+            // Screen on: an ongoing "Found it" notification, like a call notification
+            showBroadcastNotification()
+        } else if (SodutoFindMyPhone.canUseFullScreenIntent(context)) {
+            // Screen off, full-screen access granted: wake the screen with the ring activity, like a call
+            showActivityNotification()
         }
+        // Screen off without full-screen access: just ring. The power button or the auto-stop
+        // timeout silences it — no lingering notification, the way Google Find My Device behaves.
         return true
     }
 
-    private fun showBroadcastNotification() {
+    private fun foundItPendingIntent(): PendingIntent {
         val intent = Intent(context, FindMyPhoneReceiver::class.java).apply {
             addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             action = FindMyPhoneReceiver.ACTION_FOUND_IT
             putExtra(FindMyPhoneReceiver.EXTRA_DEVICE_ID, device.deviceId)
         }
 
-        val pendingIntent = PendingIntent.getBroadcast(
+        return PendingIntent.getBroadcast(
             context,
             notificationId,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
 
-        createNotification(pendingIntent)
+    private fun showBroadcastNotification() {
+        // Screen on: tapping the notification body (or its action) silences the ring. No full-screen
+        // intent here — the screen is already on, so it just shows as an ongoing heads-up.
+        createNotification(foundItPendingIntent(), null)
     }
 
     private fun showActivityNotification() {
@@ -157,19 +174,22 @@ class FindMyPhonePlugin : Plugin() {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        createNotification(pi)
+        createNotification(pi, pi)
     }
 
-    private fun createNotification(pendingIntent: PendingIntent) {
+    private fun createNotification(contentIntent: PendingIntent, fullScreenIntent: PendingIntent?) {
+        // Persistent and call-like: stays put while ringing, with a "Found it" action to silence it.
         val notification = NotificationCompat.Builder(context, NotificationHelper.Channels.HIGHPRIORITY)
             .setSmallIcon(R.drawable.ic_notification)
-            .setOngoing(true)
-            .setFullScreenIntent(pendingIntent, true)
-            .setDeleteIntent(pendingIntent)
+            .setContentIntent(contentIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentTitle(context.getString(R.string.findmyphone_found))
+            .setOngoing(true)
+            .setContentTitle(context.getString(R.string.findmyphone_ringing_title))
+            .addAction(R.drawable.ic_notification, context.getString(R.string.findmyphone_found), foundItPendingIntent())
             .setGroup("BackgroundService")
+        if (fullScreenIntent != null) {
+            notification.setFullScreenIntent(fullScreenIntent, true)
+        }
 
         notificationManager.notify(notificationId, notification.build())
     }
@@ -180,7 +200,19 @@ class FindMyPhonePlugin : Plugin() {
             previousVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
             audioManager.setStreamVolume(AudioManager.STREAM_ALARM, audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
             player.start()
+            ringTimeout.schedule()
+            ringStopper.start()
         }
+    }
+
+    /**
+     * Single funnel for ending a ring from any trigger: the activity, the notification action,
+     * the power-button stopper or the auto-stop timeout.
+     */
+    fun stopRinging() {
+        stopPlaying()
+        stopFlashing()
+        hideNotification()
     }
 
     fun startFlashing() {
@@ -194,6 +226,8 @@ class FindMyPhonePlugin : Plugin() {
     }
 
     fun stopPlaying() {
+        if (::ringTimeout.isInitialized) ringTimeout.cancel()
+        if (::ringStopper.isInitialized) ringStopper.stop()
         if (previousVolume != -1) {
             audioManager.setStreamVolume(AudioManager.STREAM_ALARM, previousVolume, 0)
         }

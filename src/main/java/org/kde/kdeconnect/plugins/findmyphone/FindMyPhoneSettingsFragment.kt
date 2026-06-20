@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -24,6 +25,7 @@ import androidx.core.net.toUri
 import androidx.preference.Preference
 import androidx.preference.SwitchPreference
 import org.kde.kdeconnect.ui.PluginSettingsFragment
+import org.kde.kdeconnect.ui.SodutoGrantedCheckPreference
 import org.kde.kdeconnect_tp.R
 
 class FindMyPhoneSettingsFragment : PluginSettingsFragment() {
@@ -32,6 +34,7 @@ class FindMyPhoneSettingsFragment : PluginSettingsFragment() {
     private lateinit var preferenceKeyFlashlight: String
     private var ringtonePreference: Preference? = null
     private var flashlightPreference: SwitchPreference? = null
+    private var fullScreenIntentPreference: SodutoGrantedCheckPreference? = null
 
     private val requestCameraPermission: ActivityResultLauncher<String> = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -77,8 +80,10 @@ class FindMyPhoneSettingsFragment : PluginSettingsFragment() {
 
         ringtonePreference = preferenceScreen.findPreference(preferenceKeyRingtone)
         flashlightPreference = preferenceScreen.findPreference(preferenceKeyFlashlight)
+        fullScreenIntentPreference = preferenceScreen.findPreference(getString(R.string.findmyphone_preference_key_fullscreen))
 
         setRingtoneSummary()
+        setupReliabilityPreferences()
 
         flashlightPreference?.setOnPreferenceChangeListener { _, newValue ->
             if (newValue == true) {
@@ -95,6 +100,29 @@ class FindMyPhoneSettingsFragment : PluginSettingsFragment() {
     override fun onResume() {
         super.onResume()
         syncFlashlightPreferenceWithPermission()
+        updateReliabilitySummaries()
+    }
+
+    private fun setupReliabilityPreferences() {
+        fullScreenIntentPreference?.let { pref ->
+            // The access only exists (and can be withheld) on Android 14+; hide it elsewhere.
+            pref.isVisible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            pref.setOnPreferenceClickListener {
+                startActivity(SodutoFindMyPhone.fullScreenIntentSettings(requireContext()))
+                true
+            }
+        }
+        updateReliabilitySummaries()
+    }
+
+    private fun updateReliabilitySummaries() {
+        fullScreenIntentPreference?.takeIf { it.isVisible }?.let { pref ->
+            val granted = SodutoFindMyPhone.canUseFullScreenIntent(requireContext())
+            pref.setSummary(
+                if (granted) R.string.findmyphone_fullscreen_summary_on else R.string.findmyphone_fullscreen_summary_off
+            )
+            pref.isGranted = granted
+        }
     }
 
     private fun syncFlashlightPreferenceWithPermission() {
