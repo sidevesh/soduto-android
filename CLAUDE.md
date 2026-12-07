@@ -169,6 +169,7 @@ A sibling bare repo (`kdeconnect-android.git`) mirrors all upstream refs into `u
 
 - **`.github/workflows/sync-upstream.yml`** — periodically fetches upstream refs and updates `PATCH.yaml` fields marked `[auto]`
 - **`.github/workflows/notify-upstream.yml`** — opens a GitHub issue when new upstream commits are detected that haven't been integrated
+- **`.github/workflows/build-apk.yml`** — builds the debug APK (`com.thenoton.soduto.debug`) on every push and pull request, and a release APK signed with your key when the `SODUTO_ANDROID_KEYSTORE*` / `SODUTO_ANDROID_KEY_*` secrets are set; `v*` tags get both attached to a pre-release
 
 ## Patch Manifest Quick Reference
 
