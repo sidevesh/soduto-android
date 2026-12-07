@@ -198,12 +198,15 @@ patches:
       intent: >-
         Populate outgoing identity extension fields (clientName, clientVersion,
         platformName, platformVersion) in getDeviceInfo() so every transport
-        backend sends them automatically
+        backend sends them automatically; keep apostrophes, quotes and common
+        punctuation in device names (e.g. "Alex's MacBook Pro") by filtering
+        only markup brackets and control characters
       conflict_prone: false
       resolution_strategy: >-
-        Our change is confined to getDeviceInfo(): four extra named arguments
-        added to the DeviceInfo constructor call. On upstream conflict, reapply
-        those four arguments.
+        Our changes are confined to getDeviceInfo() (four extra named arguments
+        added to the DeviceInfo constructor call) and the
+        NAME_INVALID_CHARACTERS_REGEX line. On upstream conflict, reapply those
+        four arguments and keep our regex ("[<>\\p{Cntrl}]").
       upstream_issue: null
       drop_when: Upstream adds equivalent fields to DeviceInfo/DeviceHelper
 
@@ -811,6 +814,9 @@ patches:
 
     - file: .github/workflows/notify-upstream.yml
       intent: Notifies via GitHub issue when upstream has new commits to integrate
+
+    - file: .github/workflows/build-apk.yml
+      intent: Builds a debug APK on every push and pull request (plus a signed release APK when signing secrets are set) and attaches them to `v*` tag releases
 
     - file: PATCH.yaml
       intent: Patch (Downstream) manifest (current state, patch inventory, rebase snapshot)

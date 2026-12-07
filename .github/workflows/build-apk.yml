@@ -1,0 +1,112 @@
+# Builds installable APKs on every push, pull request and `v*` tag, and on demand
+# (Actions › Build APK › Run workflow).
+#
+# - Debug APK (always): application id `com.thenoton.soduto.debug`, signed with the
+#   repository's public debug.keystore. It installs next to KDE Connect and next to a
+#   Play Store / F-Droid Soduto, and updates itself from one CI build to the next.
+# - Release APK (only when signing secrets are set): application id `com.thenoton.soduto`,
+#   minified, signed with your own key. Add these repository secrets to enable it:
+#     SODUTO_ANDROID_KEYSTORE           base64 of a .jks/.p12 keystore
+#     SODUTO_ANDROID_KEYSTORE_PASSWORD  keystore password
+#     SODUTO_ANDROID_KEY_ALIAS          key alias inside the keystore
+#     SODUTO_ANDROID_KEY_PASSWORD       key password (often the same as the keystore password)
+#   Create a keystore with:
+#     keytool -genkeypair -v -keystore soduto.jks -alias soduto -keyalg RSA -keysize 4096 -validity 10000
+#   and store it with `base64 -w0 soduto.jks`. A release APK signed with your key can't
+#   replace a Play Store / F-Droid install (different signature): uninstall that first.
+
+name: Build APK
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HAS_SIGNING_KEY: ${{ secrets.SODUTO_ANDROID_KEYSTORE != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Name the build
+        id: meta
+        run: |
+          ref="${GITHUB_REF_NAME//\//-}"
+          echo "label=${ref}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Build release APK
+        if: env.HAS_SIGNING_KEY == 'true'
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Sign release APK
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.SODUTO_ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.SODUTO_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SODUTO_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SODUTO_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          build_tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          keystore="$RUNNER_TEMP/release.keystore"
+          echo "$KEYSTORE_B64" | base64 -d > "$keystore"
+          unsigned="$(ls build/outputs/apk/release/*-unsigned.apk | head -1)"
+          aligned="$RUNNER_TEMP/aligned.apk"
+          "$build_tools/zipalign" -p -f 4 "$unsigned" "$aligned"
+          "$build_tools/apksigner" sign \
+            --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD \
+            --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD \
+            --out "build/outputs/apk/release/soduto-release.apk" "$aligned"
+          "$build_tools/apksigner" verify "build/outputs/apk/release/soduto-release.apk"
+          rm -f "$keystore"
+
+      - name: Collect APKs
+        run: |
+          mkdir -p dist
+          cp build/outputs/apk/debug/*.apk "dist/Soduto-${{ steps.meta.outputs.label }}-debug.apk"
+          if [ -f build/outputs/apk/release/soduto-release.apk ]; then
+            cp build/outputs/apk/release/soduto-release.apk "dist/Soduto-${{ steps.meta.outputs.label }}-release.apk"
+          fi
+          ls -l dist
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: Soduto-Android-${{ steps.meta.outputs.label }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Attach APKs to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          files: dist/*.apk
