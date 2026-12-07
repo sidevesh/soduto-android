@@ -39,7 +39,10 @@ object DeviceHelper {
 
     private const val DEVICE_DATABASE = "https://storage.googleapis.com/play_public/supported_devices.csv"
 
-    private val NAME_INVALID_CHARACTERS_REGEX = "[\"',;:.!?()\\[\\]<>]".toRegex()
+    // Soduto: upstream also strips " ' , ; : . ! ? ( ) [ ], which mangles everyday names such as
+    // "Alex's MacBook Pro" or "Pixel 9 (Work)". Device names are only ever shown as plain text
+    // here, so only markup brackets and control characters (newlines, tabs, ...) are removed.
+    private val NAME_INVALID_CHARACTERS_REGEX = "[<>\\p{Cntrl}]".toRegex()
     const val MAX_DEVICE_NAME_LENGTH = 32
 
     val isTablet: Boolean by lazy {
