@@ -24,6 +24,7 @@ import rikka.shizuku.Shizuku
 class SodutoClipboardSettingsFragment : PluginSettingsFragment() {
 
     private var shizukuSwitch: SwitchPreference? = null
+    private var logsSwitch: SwitchPreference? = null
     private var statusPreference: Preference? = null
 
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, _ ->
@@ -37,12 +38,24 @@ class SodutoClipboardSettingsFragment : PluginSettingsFragment() {
         super.onCreatePreferences(savedInstanceState, rootKey)
 
         shizukuSwitch = preferenceScreen.findPreference(getString(R.string.clipboard_preference_key_shizuku))
+        logsSwitch = preferenceScreen.findPreference(getString(R.string.clipboard_preference_key_logs))
         statusPreference = preferenceScreen.findPreference(getString(R.string.clipboard_preference_key_shizuku_status))
 
         shizukuSwitch?.apply {
             isChecked = SodutoShizuku.isEnabled(requireContext())
             setOnPreferenceChangeListener { _, newValue ->
                 SodutoShizuku.setEnabled(requireContext(), newValue == true)
+                logsSwitch?.isEnabled = newValue == true
+                SodutoClipboardWatcher.refresh()
+                updateStatus()
+                true
+            }
+        }
+        logsSwitch?.apply {
+            isChecked = SodutoShizuku.prefersLogs(requireContext())
+            isEnabled = SodutoShizuku.isEnabled(requireContext())
+            setOnPreferenceChangeListener { _, newValue ->
+                SodutoShizuku.setPrefersLogs(requireContext(), newValue == true)
                 SodutoClipboardWatcher.refresh()
                 updateStatus()
                 true
@@ -84,7 +97,11 @@ class SodutoClipboardSettingsFragment : PluginSettingsFragment() {
                     else R.string.clipboard_shizuku_status_not_installed
                 SodutoShizuku.isUnsupported() -> R.string.clipboard_shizuku_status_unsupported
                 !SodutoShizuku.hasPermission() -> R.string.clipboard_shizuku_status_needs_permission
-                else -> R.string.clipboard_shizuku_status_ready
+                else -> when (SodutoClipboardWatcher.shizukuMode) {
+                    SodutoShizukuSource.Mode.Direct -> R.string.clipboard_shizuku_status_ready_direct
+                    SodutoShizukuSource.Mode.Logs -> R.string.clipboard_shizuku_status_ready_logs
+                    null -> R.string.clipboard_shizuku_status_ready
+                }
             }
         )
     }

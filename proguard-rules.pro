@@ -30,3 +30,8 @@
 
 # Don't let R8 merge exception classes, or crash reports show the wrong type
 -keep,allowshrinking class * extends java.lang.Throwable
+
+# The Shizuku clipboard helper subclasses the framework's hidden listener interface by name
+-keep class android.content.IOnPrimaryClipChangedListener** {*;}
+-dontwarn android.content.IOnPrimaryClipChangedListener**
+-dontwarn org.lsposed.hiddenapibypass.**

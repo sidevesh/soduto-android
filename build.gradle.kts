@@ -315,6 +315,7 @@ dependencies {
     // Soduto: optional automatic clipboard sync through Shizuku instead of ADB-granted READ_LOGS
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    implementation(libs.lsposed.hiddenapibypass) // reaches the hidden clipboard service from the Shizuku helper process
 
     ksp(libs.classindexksp)
 

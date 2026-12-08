@@ -65,4 +65,10 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="clipboard_shizuku_status_not_installed">未安装 Shizuku。点按以获取。</string>
     <string name="clipboard_shizuku_status_unsupported">此 Shizuku 版本过旧，请更新。</string>
     <string name="clipboard_shizuku_permission_denied">请在 Shizuku 的已授权应用列表中允许 Soduto。</string>
+
+    <!-- Clipboard: how Shizuku notices changes -->
+    <string name="clipboard_logs_title">通过设备日志检测复制</string>
+    <string name="clipboard_logs_summary">使用 Shizuku 时，Soduto 会直接读取剪贴板。开启后将改为监视系统日志中被拒绝的剪贴板读取。可靠性较低，但适用于无法直接读取的情况。</string>
+    <string name="clipboard_shizuku_status_ready_direct">已连接。正在直接读取剪贴板。</string>
+    <string name="clipboard_shizuku_status_ready_logs">已连接。正在通过设备日志监视剪贴板变化。</string>
 </resources>

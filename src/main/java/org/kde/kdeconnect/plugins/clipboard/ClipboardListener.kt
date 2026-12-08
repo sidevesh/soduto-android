@@ -60,9 +60,11 @@ class ClipboardListener {
         Handler(Looper.getMainLooper()).post {
             cm.addPrimaryClipChangedListener { this.onClipboardChanged() }
         }
-        SodutoClipboardWatcher.attach(context) {
-            context.startActivity(ClipboardFloatingActivity.getIntent(context, false))
-        }
+        SodutoClipboardWatcher.attach(
+            context,
+            onDenied = { context.startActivity(ClipboardFloatingActivity.getIntent(context, false)) },
+            onClip = { clip -> onShizukuClip(clip) },
+        )
         startLogcatMonitoringIfNeeded()
     }
 
@@ -84,24 +86,36 @@ class ClipboardListener {
 
     fun onClipboardChanged() {
         try {
-            val clip = cm.primaryClip!!
-            val item = clip.getItemAt(0)
-            val content = item.coerceToText(context).toString()
-            val contentType = detectContentType(clip)
-
-            if (content == currentContent && contentType == currentContentType) {
-                return
-            }
-            updateTimestamp = System.currentTimeMillis()
-            currentContent = content
-            currentContentType = contentType
-            persistState()
-
-            for (observer in observers) {
-                observer.clipboardChanged(content, contentType)
-            }
+            handleClip(cm.primaryClip!!)
         } catch (_: Exception) {
             //Probably clipboard was not text
+        }
+    }
+
+    /** A clip read directly through Shizuku, which may happen while we are in the background. */
+    fun onShizukuClip(clip: ClipData) {
+        try {
+            handleClip(clip)
+        } catch (_: Exception) {
+            //Probably clipboard was not text
+        }
+    }
+
+    private fun handleClip(clip: ClipData) {
+        val item = clip.getItemAt(0)
+        val content = item.coerceToText(context).toString()
+        val contentType = detectContentType(clip)
+
+        if (content == currentContent && contentType == currentContentType) {
+            return
+        }
+        updateTimestamp = System.currentTimeMillis()
+        currentContent = content
+        currentContentType = contentType
+        persistState()
+
+        for (observer in observers) {
+            observer.clipboardChanged(content, contentType)
         }
     }
 

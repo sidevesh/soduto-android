@@ -6,6 +6,7 @@
 
 package org.kde.kdeconnect.plugins.clipboard
 
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
@@ -29,12 +30,24 @@ internal object SodutoShizuku {
 
     private const val PREFS_NAME = "soduto_clipboard_shizuku"
     private const val KEY_ENABLED = "use_shizuku"
+    private const val KEY_PREFER_LOGS = "prefer_logs"
 
     fun isEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)
 
     fun setEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    /**
+     * Whether to watch the system log (through Shizuku) rather than read the clipboard directly.
+     * Direct reading is the default, and also falls back to the log by itself where it fails.
+     */
+    fun prefersLogs(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_PREFER_LOGS, false)
+
+    fun setPrefersLogs(context: Context, logs: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_PREFER_LOGS, logs).apply()
     }
 
     fun isInstalled(context: Context): Boolean = try {
@@ -86,13 +99,20 @@ internal object SodutoShizuku {
 }
 
 /**
- * Binds the Shizuku user service ([SodutoShizukuLogService]) and forwards its "clipboard denied"
- * callbacks to [onDenied].
+ * Binds the Shizuku user service ([SodutoShizukuLogService]) and forwards what it reports:
+ * new clips in [Mode.Direct], or "clipboard denied" log lines in [Mode.Logs].
  */
 internal class SodutoShizukuSource(
     private val context: Context,
     private val onDenied: () -> Unit,
+    private val onClip: (ClipData) -> Unit,
 ) {
+    enum class Mode { Direct, Logs }
+
+    @Volatile
+    var mode: Mode? = null
+        private set
+
     private val lock = Any()
     private var service: IShizukuLogService? = null
     private var bound = false
@@ -105,9 +125,13 @@ internal class SodutoShizukuSource(
         .debuggable(BuildConfig.DEBUG)
         .version(SERVICE_VERSION)
 
-    private val callback = object : IClipboardDeniedCallback.Stub() {
+    private val callback = object : IClipboardCallback.Stub() {
         override fun onDenied() {
             this@SodutoShizukuSource.onDenied()
+        }
+
+        override fun onClip(clip: ClipData) {
+            this@SodutoShizukuSource.onClip(clip)
         }
     }
 
@@ -116,20 +140,43 @@ internal class SodutoShizukuSource(
             if (binder == null || !binder.pingBinder()) return
             val connected = IShizukuLogService.Stub.asInterface(binder)
             synchronized(lock) { service = connected }
-            try {
-                connected.startWatching(context.packageName, callback)
-                if (!Settings.canDrawOverlays(context)) {
-                    // Lets the invisible clipboard activity start while the app is in the background
-                    connected.grantOverlay(context.packageName)
-                }
-            } catch (e: RemoteException) {
-                Log.w(TAG, "Shizuku clipboard service went away", e)
-            }
+            apply(connected)
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
             synchronized(lock) { service = null }
         }
+    }
+
+    /**
+     * Picks how the helper notices clipboard changes: reading the clipboard directly, unless the
+     * user prefers the log or this Android version doesn't allow it (then the log, as a fallback).
+     */
+    private fun apply(connected: IShizukuLogService) {
+        try {
+            connected.stopClipboardListener()
+            connected.stopWatching()
+            val direct = !SodutoShizuku.prefersLogs(context) && connected.startClipboardListener(callback)
+            if (direct) {
+                mode = Mode.Direct
+                return
+            }
+            connected.startWatching(context.packageName, callback)
+            mode = Mode.Logs
+            if (!Settings.canDrawOverlays(context)) {
+                // Lets the invisible clipboard activity start while the app is in the background
+                connected.grantOverlay(context.packageName)
+            }
+        } catch (e: RemoteException) {
+            Log.w(TAG, "Shizuku clipboard service went away", e)
+            mode = null
+        }
+    }
+
+    /** The user changed which way to read the clipboard: apply it to the running helper. */
+    fun reconfigure() {
+        val connected = synchronized(lock) { service } ?: return
+        apply(connected)
     }
 
     val isRunning: Boolean
@@ -156,7 +203,9 @@ internal class SodutoShizukuSource(
             current = service
             service = null
         }
+        mode = null
         try {
+            current?.stopClipboardListener()
             current?.stopWatching()
         } catch (_: RemoteException) {
         }

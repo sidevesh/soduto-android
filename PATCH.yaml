@@ -804,6 +804,18 @@ patches:
       upstream_issue: null
       drop_when: Never (Soduto-only feature)
 
+    - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/SodutoHiddenClipboard.kt
+      intent: >-
+        Shizuku-side direct clipboard access: registers with Android's hidden IClipboard service as the
+        shell user (allowed to listen and read in the background) and hands each new clip to the app, so
+        no log reading or activity trick is needed. Call arguments are built from the method signatures
+        to cope with per-version changes; any failure makes the helper fall back to watching the log.
+        Needs the mirror android/content/IOnPrimaryClipChangedListener.aidl and the hidden API bypass library.
+      conflict_prone: false
+      resolution_strategy: New file, never conflicts.
+      upstream_issue: null
+      drop_when: Never (Soduto-only feature)
+
     - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/SodutoClipboardSettingsFragment.kt
       intent: >-
         Clipboard plugin settings plus the app-wide Shizuku switch and status row (declared in

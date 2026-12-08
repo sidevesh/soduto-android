@@ -7,6 +7,7 @@
 package org.kde.kdeconnect.plugins.clipboard
 
 import android.Manifest
+import android.content.ClipData
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -37,6 +38,8 @@ internal fun isClipboardDenial(line: String, packageName: String): Boolean {
  *
  * Two sources, in order of preference:
  * 1. Shizuku ([SodutoShizukuLogService]): no ADB setup, no log-access prompt, no foreground rule.
+ *    By default it reads the clipboard directly; it can also watch the log instead (user setting,
+ *    and the automatic fallback where direct reading isn't available).
  * 2. Our own `logcat`, which needs READ_LOGS granted over ADB. Android 13+ additionally asks the
  *    user to approve log access, and only while the app is on screen. When access is denied or
  *    ends, `logcat` simply exits, so the reader restarts with a back-off, and again right away
@@ -53,6 +56,7 @@ internal object SodutoClipboardWatcher {
     private val lock = Any()
     private var appContext: Context? = null
     private var onDenied: (() -> Unit)? = null
+    private var onClip: ((ClipData) -> Unit)? = null
 
     private var shizukuSource: SodutoShizukuSource? = null
     private var shizukuListenersAdded = false
@@ -62,10 +66,11 @@ internal object SodutoClipboardWatcher {
     private var directSleeping = false
 
     /** Called once by [ClipboardListener] with what to do when a denial is seen. */
-    fun attach(context: Context, onDenied: () -> Unit) {
+    fun attach(context: Context, onDenied: () -> Unit, onClip: (ClipData) -> Unit) {
         synchronized(lock) {
             appContext = context.applicationContext
             this.onDenied = onDenied
+            this.onClip = onClip
         }
         addShizukuListeners()
     }
@@ -84,7 +89,14 @@ internal object SodutoClipboardWatcher {
     }
 
     /** The user's Shizuku setting or its permission changed: pick the best source again. */
-    fun refresh() = start()
+    fun refresh() {
+        start()
+        synchronized(lock) { shizukuSource }?.reconfigure()
+    }
+
+    /** How Shizuku is currently noticing clipboard changes, or null when it isn't running. */
+    val shizukuMode: SodutoShizukuSource.Mode?
+        get() = synchronized(lock) { shizukuSource }?.mode
 
     /** The app came to the foreground: retry now, so Android can show its log-access prompt. */
     fun onAppForegrounded() {
@@ -107,10 +119,19 @@ internal object SodutoClipboardWatcher {
         }
     }
 
+    private fun fireClip(clip: ClipData) {
+        val callback = synchronized(lock) { onClip }
+        try {
+            callback?.invoke(clip)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not handle the clip", e)
+        }
+    }
+
     // ---- Shizuku ----------------------------------------------------------------------------
 
     private fun shizukuSource(): SodutoShizukuSource = synchronized(lock) {
-        shizukuSource ?: SodutoShizukuSource(appContext!!, ::fireDenied).also { shizukuSource = it }
+        shizukuSource ?: SodutoShizukuSource(appContext!!, ::fireDenied, ::fireClip).also { shizukuSource = it }
     }
 
     private fun stopShizuku() {

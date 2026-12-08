@@ -65,4 +65,10 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="clipboard_shizuku_status_not_installed">Shizuku не установлен. Нажмите, чтобы получить.</string>
     <string name="clipboard_shizuku_status_unsupported">Эта версия Shizuku слишком старая. Обновите её.</string>
     <string name="clipboard_shizuku_permission_denied">Разрешите Soduto в списке разрешённых приложений Shizuku.</string>
+
+    <!-- Clipboard: how Shizuku notices changes -->
+    <string name="clipboard_logs_title">Определять копирование по журналам устройства</string>
+    <string name="clipboard_logs_summary">С Shizuku Soduto читает буфер обмена напрямую. Включите, чтобы вместо этого отслеживать в системном журнале отклонённые обращения к буферу обмена. Менее надёжно, но работает там, где прямое чтение недоступно.</string>
+    <string name="clipboard_shizuku_status_ready_direct">Подключено. Буфер обмена читается напрямую.</string>
+    <string name="clipboard_shizuku_status_ready_logs">Подключено. Изменения буфера обмена отслеживаются по журналу устройства.</string>
 </resources>
