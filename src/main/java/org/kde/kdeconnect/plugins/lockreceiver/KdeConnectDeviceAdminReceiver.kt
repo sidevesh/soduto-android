@@ -9,8 +9,15 @@ package org.kde.kdeconnect.plugins.lockreceiver
 import android.app.admin.DeviceAdminReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import org.kde.kdeconnect.KdeConnect
 
 class KdeConnectDeviceAdminReceiver : DeviceAdminReceiver() {
+    override fun onEnabled(context: Context, intent: Intent) {
+        // The lock receiver plugin needs the admin permission to load, so reload the plugins now
+        KdeConnect.getInstance().reloadAllDevicePlugins()
+    }
+
     companion object {
         fun getComponentName(context: Context): ComponentName =
             ComponentName(context, KdeConnectDeviceAdminReceiver::class.java)

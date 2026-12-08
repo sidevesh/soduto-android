@@ -10,7 +10,9 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.util.Log
-import org.json.JSONArray
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import org.kde.kdeconnect.NetworkPacket
 import org.kde.kdeconnect.plugins.Plugin
 import org.kde.kdeconnect.plugins.PluginFactory.LoadablePlugin
@@ -44,16 +46,15 @@ class WebcamPlugin : Plugin() {
     override val permissionExplanation: Int
         get() = R.string.webcam_permission_explanation
 
-    override fun hasSettings(): Boolean = true
+    override val hasSettings: Boolean = true
 
-    override fun supportsDeviceSpecificSettings(): Boolean = true
+    override val settingsScope = SettingsScope.PER_DEVICE
 
     override fun getSettingsFragment(activity: Activity): PluginSettingsFragment =
-        PluginSettingsFragment.newInstance(pluginKey, R.xml.webcamplugin_preferences)
+        PluginSettingsFragment.newInstance(pluginKey, device.deviceId, R.xml.webcamplugin_preferences)
 
-    override fun onCreate(): Boolean {
+    override fun onCreate() {
         // Listener setup moved to handleRequestStream() to ensure per-device ownership
-        return true
     }
 
     override fun onDestroy() {
@@ -93,8 +94,8 @@ class WebcamPlugin : Plugin() {
             return true
         }
 
-        val addressesJson = np.getJSONArray("addresses") ?: return false
-        val addresses = Array(addressesJson.length()) { addressesJson.getString(it) }
+        val addressesJson = np.getJsonArray("addresses") ?: return false
+        val addresses = Array(addressesJson.size) { addressesJson[it].jsonPrimitive.content }
         val port = np.getInt("port", -1)
         if (port < 0) return false
 
@@ -186,21 +187,17 @@ class WebcamPlugin : Plugin() {
         if (status.codec != null) np["codec"] = status.codec
         if (status.rotation != 0) np["rotation"] = status.rotation
         if (status.cameras.isNotEmpty()) {
-            val arr = JSONArray()
-            status.cameras.forEach { arr.put(it) }
-            np["cameras"] = arr
+            np["cameras"] = buildJsonArray { status.cameras.forEach { add(it) } }
         }
         if (status.activeCamera != null) np["activeCamera"] = status.activeCamera
         if (status.zoomRange != null) {
-            val arr = JSONArray()
-            arr.put(status.zoomRange.first.toDouble())
-            arr.put(status.zoomRange.second.toDouble())
-            np["zoomRange"] = arr
+            np["zoomRange"] = buildJsonArray {
+                add(status.zoomRange.first.toDouble())
+                add(status.zoomRange.second.toDouble())
+            }
         }
         if (status.opticalZooms.isNotEmpty()) {
-            val arr = JSONArray()
-            status.opticalZooms.forEach { arr.put(it.toDouble()) }
-            np["opticalZooms"] = arr
+            np["opticalZooms"] = buildJsonArray { status.opticalZooms.forEach { add(it.toDouble()) } }
         }
         if (status.activeZoom != 1.0f) np["activeZoom"] = status.activeZoom.toDouble()
         if (status.flashAvailable) np["flashAvailable"] = true

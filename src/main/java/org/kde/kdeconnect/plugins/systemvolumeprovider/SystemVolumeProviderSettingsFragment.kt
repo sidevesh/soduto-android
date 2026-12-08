@@ -175,7 +175,7 @@ internal class SystemVolumeProviderSettingsFragment : PluginSettingsFragment() {
         private const val VIEW_TYPE_HEADER = 0
         private const val VIEW_TYPE_STREAM = 1
 
-        fun newInstance(pluginKey: String): SystemVolumeProviderSettingsFragment =
-            SystemVolumeProviderSettingsFragment().apply { setArguments(pluginKey) }
+        fun newInstance(pluginKey: String, deviceId: String): SystemVolumeProviderSettingsFragment =
+            SystemVolumeProviderSettingsFragment().apply { setArguments(pluginKey, deviceId) }
     }
 }

@@ -37,14 +37,13 @@ class LockReceiverPlugin : Plugin() {
     override val description: String
         get() = context.getString(R.string.pref_plugin_lockreceiver_desc)
 
-    override fun onCreate(): Boolean {
+    override fun onCreate() {
         sendLockState()
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
         }
         context.registerReceiver(lockStateReceiver, filter)
-        return true
     }
 
     override fun onDestroy() {

@@ -13,8 +13,10 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.kde.kdeconnect.NetworkPacket
 
 internal data class StreamInfo(
@@ -81,11 +83,11 @@ internal class AndroidSinksProvider(
 
     fun buildSinkListPacket(): NetworkPacket {
         val np = NetworkPacket(PACKET_TYPE_SYSTEMVOLUME)
-        val array = JSONArray()
-        for (stream in enabledStreams) {
-            array.put(buildSinkJson(stream))
+        np["sinkList"] = buildJsonArray {
+            for (stream in enabledStreams) {
+                add(buildSinkJson(stream))
+            }
         }
-        np["sinkList"] = array
         return np
     }
 
@@ -104,7 +106,7 @@ internal class AndroidSinksProvider(
         )
     }
 
-    private fun buildSinkJson(stream: StreamInfo): JSONObject = JSONObject().apply {
+    private fun buildSinkJson(stream: StreamInfo): JsonObject = buildJsonObject {
         put("name", stream.name)
         put("description", getStreamDescription(stream))
         put("volume", audioManager.getStreamVolume(stream.streamType))
