@@ -34,12 +34,12 @@ upstream:
   #
   #   git log <base_commit>..upstream/master --oneline   → pending upstream commits
   #   git rev-list --count <base_commit>..upstream/master → count of pending commits
-  base_commit: ed2ba2074812482d185dc2aa4c83bf804c35912a
+  base_commit: ebc398ef26f7d72b72b7ea3a92abe74fa0aac218
 
   # [auto] Date when upstream/* refs on GitHub were last synced from KDE Invent
   # by the sync-upstream workflow. This does NOT mean main was rebased, only
   # that the upstream/* mirror branches/tags are up to date as of this date.
-  last_sync: "2026-03-29"
+  last_sync: "2026-12-08"
 
 # ─── Downstream Identity ─────────────────────────────────────────────────────
 
@@ -69,44 +69,64 @@ downstream:
 
 last_rebase:
   # Date the rebase was performed.
-  date: "2026-03-29"
+  date: "2026-12-08"
 
   # [auto] The value of upstream.base_commit BEFORE this rebase.
-  # null on initial downstream creation (there was no previous base).
-  previous_base: null
+  previous_base: ed2ba2074812482d185dc2aa4c83bf804c35912a
 
   # [auto] The upstream commit we rebased onto (becomes the new upstream.base_commit).
-  new_base: ed2ba2074812482d185dc2aa4c83bf804c35912a
+  new_base: ebc398ef26f7d72b72b7ea3a92abe74fa0aac218
 
   # [auto] The commit hash that was HEAD of main before the rebase.
-  # This commit becomes orphaned after force-push. Recorded here and in
-  # SYNC_LOG.yaml as a human-readable audit trail.
-  # null on initial downstream creation (main was created fresh, nothing to orphan).
-  pre_rebase_head: null
+  pre_rebase_head: 71cb819b1671eddf274c619e21c076f19798a05a
 
-  # [auto] The commit hash that is HEAD of main after the rebase.
-  # Cross-reference with `git reflog main` to verify consistency.
-  post_rebase_head: ed2ba2074812482d185dc2aa4c83bf804c35912a
+  # [auto] The commit hash that is HEAD of main after the rebase (before this bookkeeping commit).
+  post_rebase_head: 2d18fec8459fdc96a8450949978a9088612fd812
 
   # [auto] Number of new upstream commits integrated in this rebase.
-  #   git rev-list --count <previous_base>..<new_base>
-  upstream_commits_integrated: 0
+  upstream_commits_integrated: 647
 
-  # Files that had merge conflicts during this rebase. Empty list if clean.
-  # Format: list of filenames, e.g. [build.gradle.kts, src/SomeFile.kt]
-  conflicts: []
+  # Files that had merge conflicts during this rebase.
+  conflicts:
+    - build.gradle.kts
+    - src/main/AndroidManifest.xml
+    - src/main/res/values/strings.xml
+    - src/main/java/org/kde/kdeconnect/KdeConnect.kt
+    - src/main/java/org/kde/kdeconnect/DeviceInfo.kt
+    - src/main/java/org/kde/kdeconnect/helpers/DeviceHelper.kt
+    - src/main/java/org/kde/kdeconnect/ui/DeviceFragment.kt
+    - src/main/java/org/kde/kdeconnect/ui/SettingsFragment.kt
+    - src/main/java/org/kde/kdeconnect/ui/about/AboutFragment.kt
+    - src/main/java/org/kde/kdeconnect/ui/about/ApplicationAboutData.kt
+    - src/main/java/org/kde/kdeconnect/plugins/clipboard/ClipboardListener.kt
+    - src/main/java/org/kde/kdeconnect/plugins/clipboard/ClipboardPlugin.kt
+    - src/main/java/org/kde/kdeconnect/plugins/mpris/MprisMediaSession.kt
+    - src/main/java/org/kde/kdeconnect/plugins/mprisreceiver/MprisReceiverPlayer.kt
+    - src/main/java/org/kde/kdeconnect/plugins/mousereceiver/MouseReceiverPlugin.kt
+    - src/main/java/org/kde/kdeconnect/plugins/sms/SMSPlugin.kt
+    - src/main/java/org/kde/kdeconnect/plugins/systemvolume/SystemVolumePlugin.kt
+    - src/main/java/org/kde/kdeconnect/plugins/findmyphone/FindMyPhoneReceiver.kt
+    - src/main/java/org/kde/kdeconnect/ui/about/EasterEggActivity.kt
+    - src/main/res/values-{de,fr,ja,ko,ru,zh-rCN}/strings.xml
 
-  # Downstream patches intentionally removed during this rebase because
-  # upstream caught up or the change is no longer needed.
-  # Format: list of objects with `file` and `reason` keys.
-  # Example:
-  #   - file: src/.../ClipboardPlugin.kt
-  #     reason: Upstream merged equivalent fix in commit abc123
-  dropped_patches: []
+  # Downstream patches intentionally removed during this rebase because upstream caught up.
+  dropped_patches:
+    - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/ClipboardPlugin.kt
+      reason: >-
+        The inverted canAccessLogs() fix is dropped (upstream's canSyncAutomatically() is correct);
+        the lazy logcat start, persisted clipboard state and sender timestamps are kept.
 
-  # Free-form notes about this rebase. Anything notable like large upstream
-  # refactors, tricky conflict resolutions, things to watch in the next sync.
-  notes: Downstream created (main branched from upstream/master)
+  notes: >-
+    Rebased onto upstream master ebc398ef (18 commits after v1.37.6). Upstream converted most of the Java files we
+    patched to Kotlin and rewrote several screens, so those patches were re-applied by hand rather than textually:
+    NotificationFilterActivity -> NotificationsSettingsFragment + fragment_notification_filter.xml;
+    NotificationsPlugin, CompositeReceiveFileJob, MprisReceiverPlugin, FindMyPhonePlugin and FindMyPhoneSettingsFragment
+    -> their .kt versions; the remote keyboard IME moved to plugins/remotekeyboardime (RemoteKeyboardService.kt,
+    RemoteKeyboardIMEPlugin.kt, with SodutoRemoteKeyboardView following it) while the new accessibility-based
+    RemoteKeyboardPlugin.kt stays in plugins/remotekeyboard; MouseReceiverService (long click, power / volume actions)
+    -> KdeConnectAccessibilityService.kt + MouseReceiverPlugin.kt; the About and Easter Egg screens are now Compose
+    (AboutScreen.kt, EasterEggScreen.kt). SodutoRemoteKeyboardHelper.applyShift() is applied by both keyboard receivers
+    for sibling clients. kdeVersion is 1.37.6 (the latest tag below the base commit). Not compiled locally; CI builds it.
 
 # ─── Patch Manifest ──────────────────────────────────────────────────────────
 # Every file in our downstream that differs from upstream.
@@ -242,14 +262,14 @@ patches:
       upstream_issue: null
       drop_when: null
 
-    - file: src/main/java/org/kde/kdeconnect/plugins/share/CompositeReceiveFileJob.java
+    - file: src/main/java/org/kde/kdeconnect/plugins/share/CompositeReceiveFileJob.kt
       intent: Use dynamic FileProvider authority (getPackageName() + ".fileprovider") instead of hardcoded org.kde.kdeconnect_tp
       conflict_prone: false
       resolution_strategy: Keep ours. This is a correctness fix upstream should have too.
       upstream_issue: null
       drop_when: Upstream fixes the hardcoded authority
 
-    - file: src/main/java/org/kde/kdeconnect/plugins/notifications/NotificationsPlugin.java
+    - file: src/main/java/org/kde/kdeconnect/plugins/notifications/NotificationsPlugin.kt
       intent: >-
         Dynamic package name check to avoid forwarding our own notifications;
         delegate extractIcon to SodutoNotificationsHelper for improved icon hierarchy;
@@ -282,7 +302,7 @@ patches:
       upstream_issue: null
       drop_when: Upstream adds seek/shuffle/loop support natively
 
-    - file: src/main/java/org/kde/kdeconnect/plugins/mprisreceiver/MprisReceiverPlugin.java
+    - file: src/main/java/org/kde/kdeconnect/plugins/mprisreceiver/MprisReceiverPlugin.kt
       intent: >-
         Handle Seek, setShuffle, setLoopStatus incoming packets; include shuffle and
         loopStatus in outgoing metadata; register ContentObserver on
@@ -323,7 +343,7 @@ patches:
       upstream_issue: null
       drop_when: Upstream adds equivalent longclick and action field support
 
-    - file: src/main/java/org/kde/kdeconnect/plugins/mousereceiver/MouseReceiverService.java
+    - file: src/main/java/org/kde/kdeconnect/KdeConnectAccessibilityService.kt
       intent: >-
         Add volumeUp() and volumeDown() static methods using AudioManager.STREAM_MUSIC
         to implement the volume_up and volume_down action values; powerButton() was
@@ -335,7 +355,7 @@ patches:
       upstream_issue: null
       drop_when: Upstream adds equivalent volume action support
 
-    - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/ClipboardFloatingActivity.java
+    - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/ClipboardFloatingActivity.kt
       intent: Update ADB command examples in comments to use Soduto package name
       conflict_prone: false
       resolution_strategy: Keep ours. Comment documentation only.
@@ -398,7 +418,7 @@ patches:
       upstream_issue: null
       drop_when: Upstream implements conversation pagination with or without hasMore signalling
 
-    - file: src/main/java/org/kde/kdeconnect/plugins/findmyphone/FindMyPhonePlugin.java
+    - file: src/main/java/org/kde/kdeconnect/plugins/findmyphone/FindMyPhonePlugin.kt
       intent: >-
         Ring and flash immediately on packet receive (screen-off or not) instead of only
         after the notification is tapped; route stop-ring through a single stopRinging()
@@ -424,7 +444,7 @@ patches:
       upstream_issue: null
       drop_when: Upstream adds equivalent stopRinging() funnel
 
-    - file: src/main/java/org/kde/kdeconnect/plugins/findmyphone/FindMyPhoneSettingsFragment.java
+    - file: src/main/java/org/kde/kdeconnect/plugins/findmyphone/FindMyPhoneSettingsFragment.kt
       intent: >-
         Add full-screen-intent opt-in preference (Android 14+ only, hidden on earlier versions)
         that opens ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT; use SodutoGrantedCheckPreference
@@ -552,7 +572,7 @@ patches:
       upstream_issue: null
       drop_when: null
 
-    - file: src/main/res/layout/activity_easter_egg.xml
+    - file: src/main/java/org/kde/kdeconnect/ui/compose/screen/easteregg/EasterEggScreen.kt
       intent: Change Easter Egg background to Soduto green and icon to ic_launcher_foreground
       conflict_prone: false
       resolution_strategy: Keep ours. Always take our version on conflict.
@@ -571,7 +591,7 @@ patches:
       upstream_issue: null
       drop_when: null
 
-    - file: src/main/java/org/kde/kdeconnect/plugins/notifications/NotificationFilterActivity.java
+    - file: src/main/java/org/kde/kdeconnect/plugins/notifications/NotificationsSettingsFragment.kt
       intent: >-
         Add notification sync settings title; instantiate SodutoNotificationFilterController
         to own the notification icon two-target row and bottom sheet without bloating
@@ -585,7 +605,7 @@ patches:
       upstream_issue: null
       drop_when: null
 
-    - file: src/main/res/layout/activity_notification_filter.xml
+    - file: src/main/res/layout/fragment_notification_filter.xml
       intent: >-
         Add notification icon two-target row (via shared list_item_two_target_toggle
         include) above the app filter list; replace plain TextView with MaterialTextView
@@ -600,7 +620,7 @@ patches:
       upstream_issue: null
       drop_when: null
 
-    - file: src/main/java/org/kde/kdeconnect/plugins/remotekeyboard/RemoteKeyboardService.java
+    - file: src/main/java/org/kde/kdeconnect/plugins/remotekeyboardime/RemoteKeyboardService.kt
       intent: Replace deprecated KeyboardView/Keyboard/OnKeyboardActionListener with SodutoRemoteKeyboardView delegation
       conflict_prone: false
       resolution_strategy: >-
@@ -610,7 +630,7 @@ patches:
       upstream_issue: null
       drop_when: null
 
-    - file: src/main/java/org/kde/kdeconnect/plugins/remotekeyboard/RemoteKeyboardPlugin.java
+    - file: src/main/java/org/kde/kdeconnect/plugins/remotekeyboardime/RemoteKeyboardIMEPlugin.kt
       intent: >-
         Handle Soduto macOS shift modifier semantics: Soduto sends raw base key + separate
         shift flag ("c" + shift:true), while standard KDE Connect pre-applies modifiers ("C").
@@ -632,7 +652,7 @@ patches:
       upstream_issue: null
       drop_when: null
 
-    - file: src/main/res/layout/fragment_about.xml
+    - file: src/main/java/org/kde/kdeconnect/ui/compose/screen/about/AboutScreen.kt
       intent: >-
         Use ShapeableImageView with rounded corners for About page icon; fix vertical
         alignment and icon/text spacing; add app_kde_version TextView below app_version
@@ -848,7 +868,7 @@ patches:
     - file: src/main/res/drawable-anydpi-v24/ic_notification.xml
       intent: Soduto notification icon as vector drawable (API 24+)
 
-    - file: src/main/java/org/kde/kdeconnect/plugins/remotekeyboard/SodutoRemoteKeyboardView.kt
+    - file: src/main/java/org/kde/kdeconnect/plugins/remotekeyboardime/SodutoRemoteKeyboardView.kt
       intent: Material 3 control strip replacing the deprecated KeyboardView in the Remote Keyboard IME
 
     - file: src/main/res/layout/soduto_remote_keyboard_input_view.xml

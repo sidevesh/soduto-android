@@ -125,8 +125,9 @@ All Soduto-specific strings go in `res/values/strings_soduto.xml` — never in `
 ### Key Soduto helper files
 
 - `notifications/SodutoNotificationsHelper.kt` — notification icon extraction with a 3-level hierarchy (large → launcher → small), SharedPreferences-controlled master toggle and adaptive-icon compositing mode
-- `notifications/SodutoNotificationFilterController.kt` — owns notification icon row UI (two-target toggle + bottom sheet) in `NotificationFilterActivity`
-- `remotekeyboard/SodutoRemoteKeyboardView.kt` — Material 3 control strip replacing the deprecated `KeyboardView` in the Remote Keyboard IME
+- `notifications/SodutoNotificationFilterController.kt` — owns notification icon row UI (two-target toggle + bottom sheet) in `NotificationsSettingsFragment`
+- `remotekeyboardime/SodutoRemoteKeyboardView.kt` — Material 3 control strip replacing the deprecated `KeyboardView` in the Remote Keyboard IME
+- `remotekeyboard/SodutoRemoteKeyboardHelper.kt` — `applyShift()` for sibling clients that send the raw key plus a separate shift flag; used by both keyboard receivers
 - `res/layout/list_item_two_target_toggle.xml` — shared two-target row layout (tappable label + divider + `MaterialSwitch`) used by SystemVolumeProvider settings and notification filter
 
 ### Commit message scopes
