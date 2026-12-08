@@ -54,4 +54,15 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="settings_battery_optimization_title">Dauerhafter Hintergrundzugriff</string>
     <string name="settings_battery_optimization_summary_off">Soduto darf nicht im Hintergrund laufen, um verbunden zu bleiben, während dein Telefon inaktiv ist</string>
     <string name="settings_battery_optimization_summary_on">Soduto bleibt verbunden, auch wenn das Telefon inaktiv ist</string>
+
+    <!-- Clipboard: automatic sync through Shizuku -->
+    <string name="clipboard_shizuku_title">Zwischenablage über Shizuku synchronisieren</string>
+    <string name="clipboard_shizuku_summary">Änderungen der Zwischenablage im Hintergrund über Shizuku erkennen. Ohne ADB-Einrichtung und ohne Abfrage zum Protokollzugriff.</string>
+    <string name="clipboard_shizuku_status_title">Shizuku-Status</string>
+    <string name="clipboard_shizuku_status_ready">Verbunden. Soduto kann die Zwischenablage im Hintergrund synchronisieren.</string>
+    <string name="clipboard_shizuku_status_needs_permission">Tippen, um Soduto die Nutzung von Shizuku zu erlauben</string>
+    <string name="clipboard_shizuku_status_not_running">Shizuku läuft nicht. Tippen, um es zu öffnen und zu starten.</string>
+    <string name="clipboard_shizuku_status_not_installed">Shizuku ist nicht installiert. Tippen, um es zu holen.</string>
+    <string name="clipboard_shizuku_status_unsupported">Diese Version von Shizuku ist zu alt. Bitte aktualisieren.</string>
+    <string name="clipboard_shizuku_permission_denied">Erlaube Soduto in der Liste der autorisierten Apps von Shizuku.</string>
 </resources>

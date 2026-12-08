@@ -65,6 +65,7 @@ android {
         viewBinding = true
         compose = true
         buildConfig = true
+        aidl = true // Soduto: IShizukuLogService (Shizuku user service)
     }
 
     sourceSets.getByName("main") {
@@ -310,6 +311,10 @@ dependencies {
     implementation(libs.apache.mina.core)
 
     implementation(libs.bcpkix.jdk18on) //For SSL certificate generation
+
+    // Soduto: optional automatic clipboard sync through Shizuku instead of ADB-granted READ_LOGS
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     ksp(libs.classindexksp)
 

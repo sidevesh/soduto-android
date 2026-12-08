@@ -54,4 +54,15 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="settings_battery_optimization_title">持续后台访问</string>
     <string name="settings_battery_optimization_summary_off">Soduto 没有在后台运行以在手机空闲时保持连接的权限</string>
     <string name="settings_battery_optimization_summary_on">即使手机空闲，Soduto 也会保持连接</string>
+
+    <!-- Clipboard: automatic sync through Shizuku -->
+    <string name="clipboard_shizuku_title">通过 Shizuku 同步剪贴板</string>
+    <string name="clipboard_shizuku_summary">通过 Shizuku 在后台检测剪贴板变化。无需 ADB 设置，也没有日志访问提示。</string>
+    <string name="clipboard_shizuku_status_title">Shizuku 状态</string>
+    <string name="clipboard_shizuku_status_ready">已连接。Soduto 可以在后台同步剪贴板。</string>
+    <string name="clipboard_shizuku_status_needs_permission">点按以允许 Soduto 使用 Shizuku</string>
+    <string name="clipboard_shizuku_status_not_running">Shizuku 未运行。点按以打开并启动它。</string>
+    <string name="clipboard_shizuku_status_not_installed">未安装 Shizuku。点按以获取。</string>
+    <string name="clipboard_shizuku_status_unsupported">此 Shizuku 版本过旧，请更新。</string>
+    <string name="clipboard_shizuku_permission_denied">请在 Shizuku 的已授权应用列表中允许 Soduto。</string>
 </resources>

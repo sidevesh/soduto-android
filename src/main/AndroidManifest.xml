@@ -9,6 +9,10 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Shizuku's libraries declare minSdk 24, we support 23. Shizuku is only used on Android 10+
+         (SodutoClipboardWatcher), and every call into it is guarded. -->
+    <uses-sdk tools:overrideLibrary="rikka.shizuku.api,rikka.shizuku.provider,rikka.shizuku.shared,rikka.shizuku.aidl" />
+
     <uses-feature
         android:name="android.hardware.telephony"
         android:required="false" />

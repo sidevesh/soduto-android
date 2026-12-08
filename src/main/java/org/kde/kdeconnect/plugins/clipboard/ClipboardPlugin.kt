@@ -36,7 +36,7 @@ class ClipboardPlugin : Plugin() {
     override val settingsScope = SettingsScope.PER_DEVICE
 
     override fun getSettingsFragment(activity: Activity): PluginSettingsFragment {
-        return PluginSettingsFragment.newInstance(pluginKey, device.deviceId, R.xml.clipboardplugin_preferences)
+        return SodutoClipboardSettingsFragment.newInstance(pluginKey, device.deviceId, R.xml.clipboardplugin_preferences)
     }
 
     override fun onPacketReceived(np: NetworkPacket): Boolean {
@@ -184,7 +184,8 @@ class ClipboardPlugin : Plugin() {
                 return true
             }
             // Check if hack to read clipboard changes from logs is enabled
-            return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_LOGS) == PackageManager.PERMISSION_GRANTED
+            return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_LOGS) == PackageManager.PERMISSION_GRANTED ||
+                SodutoShizuku.isReady(context)
         }
 
     }
