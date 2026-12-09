@@ -415,7 +415,7 @@ Each entry:
 
 Lets a client show and control the phone in a window of its own, like iPhone Mirroring: the apps run on a virtual display of the phone, so its own screen is left alone, and the window can be resized (the virtual display follows). It is a new plugin; a phone that doesn't support it doesn't declare the packet types.
 
-The phone runs [scrcpy](https://github.com/Genymobile/scrcpy)'s server (bundled, version 5.0.1) in Shizuku's shell process, so Shizuku has to be installed, running and allowed for Soduto. It needs Android 10 or later. The client speaks scrcpy's own binary protocol, so what follows only describes how the sockets are carried.
+The phone runs [scrcpy](https://github.com/Genymobile/scrcpy)'s server (bundled, version 5.0.1) with shell privileges: through Shizuku when it is installed, running and allowed for Soduto, and otherwise through the phone's own Wireless debugging (Android 11 or later), which Soduto pairs with once and then connects to by itself. It needs Android 10 or later. The client speaks scrcpy's own binary protocol, so what follows only describes how the sockets are carried.
 
 ### `kdeconnect.mirror.request`
 
@@ -429,7 +429,7 @@ Sent by the client (Soduto macOS → Android). Declared by the phone in `incomin
 | `maxFps` | integer | Frame rate limit (default 60, 10 to 120) |
 | `bitrate` | integer | H.264 bitrate in bits per second (default 8000000, 1000000 to 40000000) |
 
-If Soduto isn't allowed in Shizuku yet, Shizuku asks on the phone and the session starts by itself once the user allows it.
+If Soduto isn't allowed in Shizuku yet, Shizuku asks on the phone and the session starts by itself once the user allows it. Without Shizuku, an unpaired phone posts a notification that walks the user through pairing with Wireless debugging (the pairing code is typed into the notification), and the session starts by itself once it is paired.
 
 ### `kdeconnect.mirror.status`
 
@@ -438,9 +438,10 @@ Sent by the phone (Android → Soduto macOS) on every change. Declared in `outgo
 | Field | Type | Description |
 |---|---|---|
 | `state` | string | `idle`, `starting`, `running` or `error` |
-| `error` | string | With `state` `error`: `unsupported_android`, `shizuku_not_installed`, `shizuku_not_running`, `shizuku_outdated`, `shizuku_needs_permission`, `in_use` (another computer is mirroring), `server_failed`, `service_unavailable`, `server_not_written` or `server_not_started` |
+| `error` | string | With `state` `error`: `unsupported_android`, `shizuku_not_installed`, `shizuku_not_running`, `shizuku_outdated`, `shizuku_needs_permission`, `adb_needs_pairing` (waiting for the user to pair Wireless debugging), `adb_unreachable` (Wireless debugging is off or the phone isn't on Wi-Fi), `in_use` (another computer is mirroring), `server_failed`, `service_unavailable`, `server_not_written` or `server_not_started` |
 | `log` | string | With `server_failed`: the last lines scrcpy's server printed |
 | `shizukuInstalled`, `shizukuRunning`, `shizukuPermission` | boolean | Where the Shizuku setup stands, so the client can say what is left to do |
+| `adbSupported`, `adbPaired` | boolean | Whether Wireless debugging can be used instead (Android 11 or later), and whether Soduto is paired with it |
 | `sdk` | integer | The phone's Android SDK level |
 | `model` | string | The phone's model |
 

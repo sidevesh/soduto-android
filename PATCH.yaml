@@ -187,7 +187,9 @@ patches:
         Override applicationId to com.thenoton.soduto; introduce independent Soduto
         versioning (sodutoVersion/sodutoVersionCode/kdeVersion variables defined above
         android {}); expose KDE_VERSION, CLIENT_NAME, and PLATFORM_NAME as BuildConfig
-        fields for the About screen and identity protocol extension.
+        fields for the About screen and identity protocol extension; add libadb-android
+        (without its bcprov-jdk15to18) and conscrypt-android for the Phone Mirroring plugin's
+        wireless debugging fallback.
       conflict_prone: false
       resolution_strategy: >-
         Keep applicationId = "com.thenoton.soduto". versionCode and versionName now
@@ -470,7 +472,8 @@ patches:
         add FOREGROUND_SERVICE_CAMERA and FOREGROUND_SERVICE_MICROPHONE permissions
         and WebcamStreamingService declaration for WebcamPlugin;
         add REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission for the app-wide
-        "Persistent Background Access" setting in SettingsFragment
+        "Persistent Background Access" setting in SettingsFragment;
+        register SodutoMirrorAdbPairingReceiver for the Phone Mirroring pairing notification
       conflict_prone: true
       resolution_strategy: >-
         Upstream frequently touches the manifest. Our changes are two label attributes
@@ -775,8 +778,9 @@ patches:
       intent: >-
         Phone Mirroring plugin: shows and controls the phone on a virtual display in a Soduto computer's
         window. Runs scrcpy's server through Shizuku (SodutoMirrorService, SodutoMirrorSession,
-        SodutoMirrorPipe, SodutoMirrorSettingsFragment, AIDL in src/main/aidl/.../plugins/mirror),
-        relays its video as a packet payload and its control channel in packets. Documented in
+        SodutoMirrorPipe, SodutoMirrorSettingsFragment, AIDL in src/main/aidl/.../plugins/mirror) or,
+        without it, through wireless debugging (SodutoMirrorAdb, SodutoMirrorAdbSession,
+        SodutoMirrorAdbPairing), relays its video as a packet payload and its control channel in packets. Documented in
         protocol-extensions.md. Other clients never declare the packet types.
       conflict_prone: false
       resolution_strategy: New files, never conflict.
