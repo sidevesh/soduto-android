@@ -85,4 +85,13 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="mirror_status_needs_permission">タップして Soduto に Shizuku の使用を許可</string>
     <string name="mirror_status_not_running">Shizuku が起動していません。タップして開き、起動してください。</string>
     <string name="mirror_status_not_installed">Shizuku がインストールされていません。タップして入手してください。</string>
+    <string name="mirror_adb_pairing_title">スマートフォンのミラーリング用に Soduto をペアリング</string>
+    <string name="mirror_adb_pairing_waiting">「設定」→「開発者向けオプション」→「ワイヤレスデバッグ」→「ペアリングコードでデバイスをペアリング」を開いてください。この通知でコードを入力できます。</string>
+    <string name="mirror_adb_pairing_found">ペアリングのダイアログに表示された 6 桁のコードを入力してください。</string>
+    <string name="mirror_adb_pairing_enter">コードを入力</string>
+    <string name="mirror_adb_pairing_code_label">ペアリングコード</string>
+    <string name="mirror_adb_pairing_done">ペアリングしました</string>
+    <string name="mirror_adb_pairing_done_text">スマートフォンのミラーリングを開始できます。</string>
+    <string name="mirror_adb_pairing_failed">ペアリングに失敗しました</string>
+    <string name="mirror_adb_pairing_failed_text">コードを確認するか、ペアリングのダイアログをもう一度開いてください。</string>
 </resources>

@@ -35,7 +35,7 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
 
     override fun destroy() {
         stop()
-        File(SERVER_PATH).delete()
+        File(SodutoMirrorBackend.SERVER_PATH).delete()
         exitProcess(0)
     }
 
@@ -43,14 +43,14 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
         try {
             if (first) {
                 jarOut?.close()
-                jarOut = FileOutputStream(SERVER_PATH)
+                jarOut = FileOutputStream(SodutoMirrorBackend.SERVER_PATH)
             }
             val out = jarOut ?: return false
             out.write(chunk)
             if (last) {
                 out.close()
                 jarOut = null
-                File(SERVER_PATH).setReadable(true, false)
+                File(SodutoMirrorBackend.SERVER_PATH).setReadable(true, false)
             }
             true
         } catch (e: IOException) {
@@ -96,14 +96,14 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
         private var control: LocalSocket? = null
 
         init {
-            val command = mutableListOf("app_process", "/", "com.genymobile.scrcpy.Server", version)
+            val command = mutableListOf("/system/bin/app_process", "/", "com.genymobile.scrcpy.Server", version)
             command += "scid=%08x".format(scid)
             command += "tunnel_forward=false"
             command += "cleanup=false"
             command += options
             process = try {
                 ProcessBuilder(command)
-                    .apply { environment()["CLASSPATH"] = SERVER_PATH }
+                    .apply { environment()["CLASSPATH"] = SodutoMirrorBackend.SERVER_PATH }
                     .redirectErrorStream(true)
                     .start()
             } catch (e: IOException) {
@@ -206,7 +206,6 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
 
     private companion object {
         const val TAG = "SodutoMirrorService"
-        const val SERVER_PATH = "/data/local/tmp/soduto-scrcpy-server.jar"
         const val CHUNK_SIZE = 32 * 1024
         const val LOG_LINES = 12
     }

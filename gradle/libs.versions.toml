@@ -29,6 +29,8 @@ minaCore = "2.2.10"
 mockk = "1.14.13"
 preferenceKtx = "1.2.1"
 shizuku = "13.1.5"
+libadb = "3.1.1"
+conscrypt = "2.5.3"
 hiddenapibypass = "6.2"
 reactiveStreams = "1.0.4"
 recyclerview = "1.4.0"
@@ -43,6 +45,8 @@ univocityParsers = "2.9.1"
 
 [libraries]
 lsposed-hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenapibypass" }
+libadb-android = { module = "com.github.MuntashirAkon:libadb-android", version.ref = "libadb" }
+conscrypt-android = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
 shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 android-desugarJdkLibsNio = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = "androidDesugarJdkLibs" }
