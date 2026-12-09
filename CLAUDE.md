@@ -127,6 +127,7 @@ All Soduto-specific strings go in `res/values/strings_soduto.xml` — never in `
 - `notifications/SodutoNotificationsHelper.kt` — notification icon extraction with a 3-level hierarchy (large → launcher → small), SharedPreferences-controlled master toggle and adaptive-icon compositing mode
 - `notifications/SodutoNotificationFilterController.kt` — owns notification icon row UI (two-target toggle + bottom sheet) in `NotificationsSettingsFragment`
 - `remotekeyboardime/SodutoRemoteKeyboardView.kt` — Material 3 control strip replacing the deprecated `KeyboardView` in the Remote Keyboard IME
+- `clipboard/SodutoClipboardWatcher.kt` (+ `SodutoShizuku.kt`, `SodutoShizukuLogService.kt`, `SodutoHiddenClipboard.kt`, `SodutoClipboardSettingsFragment.kt`, AIDL in `src/main/aidl`) — background clipboard sync: direct clipboard reading through Shizuku, or log watching (Shizuku or a self-restarting logcat reader)
 - `remotekeyboard/SodutoRemoteKeyboardHelper.kt` — `applyShift()` for sibling clients that send the raw key plus a separate shift flag; used by both keyboard receivers
 - `res/layout/list_item_two_target_toggle.xml` — shared two-target row layout (tappable label + divider + `MaterialSwitch`) used by SystemVolumeProvider settings and notification filter
 

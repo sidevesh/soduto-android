@@ -8,6 +8,7 @@ package org.kde.kdeconnect.helpers
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import org.kde.kdeconnect.plugins.clipboard.SodutoClipboardWatcher
 
 object LifecycleHelper {
     fun initializeObserver() {
@@ -23,6 +24,8 @@ object LifecycleHelper {
 
         override fun onStart(owner: LifecycleOwner) {
             this.isInForeground = true
+            // Soduto: retry reading the system log now, the only time Android can show its approval prompt
+            SodutoClipboardWatcher.onAppForegrounded()
         }
 
         override fun onStop(owner: LifecycleOwner) {

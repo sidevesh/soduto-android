@@ -28,6 +28,8 @@ media = "1.8.0"
 minaCore = "2.2.10"
 mockk = "1.14.13"
 preferenceKtx = "1.2.1"
+shizuku = "13.1.5"
+hiddenapibypass = "6.2"
 reactiveStreams = "1.0.4"
 recyclerview = "1.4.0"
 robolectric = "4.18.1"
@@ -40,6 +42,9 @@ uiToolingPreview = "1.12.1"
 univocityParsers = "2.9.1"
 
 [libraries]
+lsposed-hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenapibypass" }
+shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
+shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 android-desugarJdkLibsNio = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = "androidDesugarJdkLibs" }
 android-smsmms = { module = "org.kde.invent.sredman:android-smsmms", version.ref = "androidSmsmms" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }

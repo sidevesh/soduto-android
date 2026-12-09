@@ -15,13 +15,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.getSystemService
-import org.kde.kdeconnect.helpers.ThreadHelper
-import org.kde.kdeconnect_tp.BuildConfig
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class ClipboardListener {
     enum class ClipboardContentType {
@@ -49,7 +42,6 @@ class ClipboardListener {
     // Only the listener registration is deferred to the main thread (so callbacks
     // fire there), which avoids a timing race where packets arrive before cm is ready.
     private lateinit var cm: ClipboardManager
-    @Volatile private var logcatMonitoringStarted = false
 
     private constructor(ctx: Context) {
         context = ctx.applicationContext
@@ -68,29 +60,20 @@ class ClipboardListener {
         Handler(Looper.getMainLooper()).post {
             cm.addPrimaryClipChangedListener { this.onClipboardChanged() }
         }
+        SodutoClipboardWatcher.attach(
+            context,
+            onDenied = { context.startActivity(ClipboardFloatingActivity.getIntent(context, false)) },
+            onClip = { clip -> onShizukuClip(clip) },
+        )
         startLogcatMonitoringIfNeeded()
     }
 
+    /**
+     * Soduto: noticing clipboard changes made in the background is handled by [SodutoClipboardWatcher]
+     * (through Shizuku, or by reading the system log), which also retries when access is lost.
+     */
     fun startLogcatMonitoringIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-        if (logcatMonitoringStarted) return
-        if (!ClipboardPlugin.canSyncAutomatically(context)) return
-        logcatMonitoringStarted = true
-        ThreadHelper.runOnNewThread {
-            try {
-                val timeStamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
-                // Listen only ClipboardService errors after now
-                val process = Runtime.getRuntime().exec(arrayOf<String>("logcat", "-T", timeStamp, "ClipboardService:E", "*:S"))
-                val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
-                bufferedReader.forEachLine { line ->
-                    if (line.contains(BuildConfig.APPLICATION_ID)) {
-                        context.startActivity(ClipboardFloatingActivity.getIntent(context, false))
-                    }
-                }
-            } catch (_: Exception) {
-                logcatMonitoringStarted = false
-            }
-        }
+        SodutoClipboardWatcher.start()
     }
 
     fun registerObserver(observer: ClipboardObserver) {
@@ -103,24 +86,36 @@ class ClipboardListener {
 
     fun onClipboardChanged() {
         try {
-            val clip = cm.primaryClip!!
-            val item = clip.getItemAt(0)
-            val content = item.coerceToText(context).toString()
-            val contentType = detectContentType(clip)
-
-            if (content == currentContent && contentType == currentContentType) {
-                return
-            }
-            updateTimestamp = System.currentTimeMillis()
-            currentContent = content
-            currentContentType = contentType
-            persistState()
-
-            for (observer in observers) {
-                observer.clipboardChanged(content, contentType)
-            }
+            handleClip(cm.primaryClip!!)
         } catch (_: Exception) {
             //Probably clipboard was not text
+        }
+    }
+
+    /** A clip read directly through Shizuku, which may happen while we are in the background. */
+    fun onShizukuClip(clip: ClipData) {
+        try {
+            handleClip(clip)
+        } catch (_: Exception) {
+            //Probably clipboard was not text
+        }
+    }
+
+    private fun handleClip(clip: ClipData) {
+        val item = clip.getItemAt(0)
+        val content = item.coerceToText(context).toString()
+        val contentType = detectContentType(clip)
+
+        if (content == currentContent && contentType == currentContentType) {
+            return
+        }
+        updateTimestamp = System.currentTimeMillis()
+        currentContent = content
+        currentContentType = contentType
+        persistState()
+
+        for (observer in observers) {
+            observer.clipboardChanged(content, contentType)
         }
     }
 

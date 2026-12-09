@@ -54,4 +54,21 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="settings_battery_optimization_title">バックグラウンドでの常時アクセス</string>
     <string name="settings_battery_optimization_summary_off">Soduto には、端末がアイドル状態の間に接続を維持するためのバックグラウンド実行の権限がありません</string>
     <string name="settings_battery_optimization_summary_on">Soduto は端末がアイドル状態でも接続を維持します</string>
+
+    <!-- Clipboard: automatic sync through Shizuku -->
+    <string name="clipboard_shizuku_title">Shizuku でクリップボードを同期</string>
+    <string name="clipboard_shizuku_summary">Shizuku 経由でバックグラウンドのクリップボード変更を検知します。ADB の設定もログアクセスの確認も不要です。</string>
+    <string name="clipboard_shizuku_status_title">Shizuku の状態</string>
+    <string name="clipboard_shizuku_status_ready">接続済み。Soduto はバックグラウンドでクリップボードを同期できます。</string>
+    <string name="clipboard_shizuku_status_needs_permission">タップして Soduto による Shizuku の使用を許可</string>
+    <string name="clipboard_shizuku_status_not_running">Shizuku が実行されていません。タップして開き、起動してください。</string>
+    <string name="clipboard_shizuku_status_not_installed">Shizuku がインストールされていません。タップして入手してください。</string>
+    <string name="clipboard_shizuku_status_unsupported">この Shizuku のバージョンは古すぎます。更新してください。</string>
+    <string name="clipboard_shizuku_permission_denied">Shizuku の許可済みアプリ一覧で Soduto を許可してください。</string>
+
+    <!-- Clipboard: how Shizuku notices changes -->
+    <string name="clipboard_logs_title">デバイスログからコピーを検知</string>
+    <string name="clipboard_logs_summary">Shizuku を使うと Soduto はクリップボードを直接読み取ります。オンにすると、代わりにシステムログで拒否されたクリップボード読み取りを監視します。信頼性は下がりますが、直接読み取りができない環境で使えます。</string>
+    <string name="clipboard_shizuku_status_ready_direct">接続済み。クリップボードを直接読み取っています。</string>
+    <string name="clipboard_shizuku_status_ready_logs">接続済み。デバイスログでクリップボードの変更を監視しています。</string>
 </resources>

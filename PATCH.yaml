@@ -364,23 +364,22 @@ patches:
 
     - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/ClipboardListener.kt
       intent: >-
-        Fix broken logcat filter syntax ("E ClipboardService" passed as a single
-        space-containing argument is invalid — always use "ClipboardService:E");
-        extract monitoring into startLogcatMonitoringIfNeeded() so it can be triggered
-        without restarting the app when READ_LOGS is granted mid-session;
-        persist clipboard state to SharedPreferences so initialization reads from prefs
-        rather than the system clipboard (background clipboard reads trigger Android 12+
-        denial logs and the "Copied to Clipboard" system toast via our logcat monitor);
-        initialise ClipboardManager synchronously so setText() is immediately usable;
-        accept optional senderTimestamp in setText() so remote timestamps are preserved
+        Hand background clipboard detection to SodutoClipboardWatcher (Shizuku or our own logcat
+        reader that restarts when access ends and when the app comes to the foreground, with a
+        version-independent "*:E" filter) instead of a one-shot logcat thread; persist clipboard
+        state to SharedPreferences so initialization reads from prefs rather than the system
+        clipboard (background clipboard reads trigger Android 12+ denial logs and the "Copied to
+        Clipboard" system toast); initialise ClipboardManager synchronously so setText() is
+        immediately usable; accept optional senderTimestamp in setText() so remote timestamps are
+        preserved
       conflict_prone: true
       resolution_strategy: >-
-        Keep our logcat filter fix, startLogcatMonitoringIfNeeded() extraction, SharedPreferences
-        persistence, synchronous ClipboardManager init, and senderTimestamp parameter.
-        If upstream changes the monitoring logic, constructor, or setText() signature,
-        reapply our additions on top.
+        Keep the SodutoClipboardWatcher hand-off (attach() in the constructor, start() in
+        startLogcatMonitoringIfNeeded()), SharedPreferences persistence, synchronous ClipboardManager
+        init, and senderTimestamp parameter. If upstream changes the monitoring logic, constructor,
+        or setText() signature, reapply our additions on top.
       upstream_issue: null
-      drop_when: Upstream fixes the logcat filter syntax, adds post-grant monitoring start, and resolves the background clipboard read issue
+      drop_when: Upstream makes background clipboard detection restart-safe and works without the log-access prompt
 
     - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/ClipboardPlugin.kt
       intent: >-
@@ -772,6 +771,60 @@ patches:
         modifies listings for these locales, delete them again on rebase.
 
   added:
+    - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/SodutoClipboardWatcher.kt
+      intent: >-
+        Notices background clipboard changes by watching the system log for our own denied clipboard
+        read: through Shizuku when it is ready, otherwise through our own logcat, restarted with a
+        back-off when access ends and immediately when the app comes to the foreground (the only time
+        Android 13+ can show its log-access prompt). Matches on the ClipboardService tag and our package
+        name only, with a plain "*:E" priority filter, so it does not depend on Android-version-specific
+        logcat syntax or message wording.
+      conflict_prone: false
+      resolution_strategy: New file, never conflicts.
+      upstream_issue: null
+      drop_when: Upstream adds a restart-safe, version-independent clipboard watcher
+
+    - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/SodutoShizuku.kt
+      intent: >-
+        Shizuku helper (installed / running / permission checks, app-wide on/off preference) and the
+        source that binds the Shizuku user service and forwards its "clipboard denied" callbacks.
+      conflict_prone: false
+      resolution_strategy: New file, never conflicts.
+      upstream_issue: null
+      drop_when: Never (Soduto-only feature)
+
+    - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/SodutoShizukuLogService.kt
+      intent: >-
+        Shizuku user service running as the shell user: streams the system log with no log-access prompt
+        or foreground requirement, reports clipboard denials, and can grant the overlay appop so the
+        invisible clipboard activity can start from the background. Declared in
+        src/main/aidl/.../IShizukuLogService.aidl and IClipboardDeniedCallback.aidl.
+      conflict_prone: false
+      resolution_strategy: New files, never conflict.
+      upstream_issue: null
+      drop_when: Never (Soduto-only feature)
+
+    - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/SodutoHiddenClipboard.kt
+      intent: >-
+        Shizuku-side direct clipboard access: registers with Android's hidden IClipboard service as the
+        shell user (allowed to listen and read in the background) and hands each new clip to the app, so
+        no log reading or activity trick is needed. Call arguments are built from the method signatures
+        to cope with per-version changes; any failure makes the helper fall back to watching the log.
+        Needs the mirror android/content/IOnPrimaryClipChangedListener.aidl and the hidden API bypass library.
+      conflict_prone: false
+      resolution_strategy: New file, never conflicts.
+      upstream_issue: null
+      drop_when: Never (Soduto-only feature)
+
+    - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/SodutoClipboardSettingsFragment.kt
+      intent: >-
+        Clipboard plugin settings plus the app-wide Shizuku switch and status row (declared in
+        clipboardplugin_preferences.xml, kept out of the per-device preferences).
+      conflict_prone: false
+      resolution_strategy: New file, never conflicts.
+      upstream_issue: null
+      drop_when: Never (Soduto-only feature)
+
     - file: src/main/java/org/kde/kdeconnect/plugins/notifications/SodutoNotificationsHelper.kt
       intent: >-
         Notification icon extraction helper — 3-level hierarchy (large, launcher, small)
