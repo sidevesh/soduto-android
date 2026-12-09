@@ -29,11 +29,10 @@ class LockPlugin : Plugin() {
     override val description: String
         get() = context.getString(R.string.pref_plugin_lock_desc)
 
-    override fun onCreate(): Boolean {
+    override fun onCreate() {
         val np = NetworkPacket(PACKET_TYPE_LOCK_REQUEST)
         np["requestLocked"] = true
         device.sendPacket(np)
-        return true
     }
 
     override fun onPacketReceived(np: NetworkPacket): Boolean {

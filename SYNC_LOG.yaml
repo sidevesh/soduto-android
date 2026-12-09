@@ -67,3 +67,25 @@
   conflicts: []
   dropped_patches: []
   notes: Downstream created (main branched from upstream/master)
+
+- date: "2026-12-08"
+  previous_base: ed2ba2074812482d185dc2aa4c83bf804c35912a
+  new_base: ebc398ef26f7d72b72b7ea3a92abe74fa0aac218
+  pre_rebase_head: 71cb819b1671eddf274c619e21c076f19798a05a
+  post_rebase_head: 2d18fec8459fdc96a8450949978a9088612fd812
+  upstream_commits_integrated: 647
+  conflicts:
+    - build.gradle.kts
+    - src/main/AndroidManifest.xml
+    - src/main/res/values/strings.xml
+    - src/main/java/org/kde/kdeconnect/DeviceInfo.kt
+    - src/main/java/org/kde/kdeconnect/ui/DeviceFragment.kt
+    - src/main/java/org/kde/kdeconnect/plugins/clipboard/ClipboardListener.kt
+    - src/main/java/org/kde/kdeconnect/plugins/sms/SMSPlugin.kt
+  dropped_patches:
+    - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/ClipboardPlugin.kt
+      reason: Inverted canAccessLogs() fix superseded by upstream canSyncAutomatically()
+  notes: >-
+    Rebased onto upstream master ebc398ef (18 commits after v1.37.6). Java patches re-applied by hand onto
+    upstream's Kotlin conversions; remote keyboard IME moved to plugins/remotekeyboardime; About and Easter Egg
+    screens re-applied on Compose. See PATCH.yaml last_rebase for the file mapping.

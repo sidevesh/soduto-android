@@ -21,11 +21,10 @@ class SystemVolumeProviderPlugin : Plugin() {
 
     private lateinit var sinksProvider: AndroidSinksProvider
 
-    override fun onCreate(): Boolean {
+    override fun onCreate() {
         sinksProvider = AndroidSinksProvider(context) { np -> device.sendPacket(np) }
         sinksProvider.start()
         device.sendPacket(sinksProvider.buildSinkListPacket())
-        return true
     }
 
     override fun onDestroy() {
@@ -46,10 +45,13 @@ class SystemVolumeProviderPlugin : Plugin() {
         return true
     }
 
-    override fun hasSettings(): Boolean = true
+    override val hasSettings: Boolean = true
+
+    // The stream selection lives in AndroidSinksProvider's own preferences file, not in the plugin's
+    override val settingsScope = SettingsScope.APP_WIDE
 
     override fun getSettingsFragment(activity: Activity): PluginSettingsFragment =
-        SystemVolumeProviderSettingsFragment.newInstance(pluginKey)
+        SystemVolumeProviderSettingsFragment.newInstance(pluginKey, device.deviceId)
 
     override val displayName: String
         get() = context.resources.getString(R.string.pref_plugin_systemvolumeprovider)

@@ -12,7 +12,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.fragment.app.DialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import org.kde.kdeconnect.ui.MainActivity
 import org.kde.kdeconnect_tp.R
 
 class DeviceAdminAlertDialogFragment : DialogFragment() {
@@ -32,8 +31,8 @@ class DeviceAdminAlertDialogFragment : DialogFragment() {
                         getString(R.string.lockreceiver_device_admin_permission_explanation)
                     )
                 }
-                @Suppress("DEPRECATION")
-                requireActivity().startActivityForResult(intent, MainActivity.RESULT_NEEDS_RELOAD)
+                // KdeConnectDeviceAdminReceiver reloads the plugins once the admin is enabled
+                requireActivity().startActivity(intent)
             }
             .setNegativeButton(R.string.cancel, null)
             .create()
