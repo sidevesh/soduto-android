@@ -77,4 +77,9 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="clipboard_logs_summary">With Shizuku, Soduto reads the clipboard directly. Turn this on to watch the system log for denied clipboard reads instead. It is less reliable, but works where direct reading isn\'t available.</string>
     <string name="clipboard_shizuku_status_ready_direct">Connected. Reading the clipboard directly.</string>
     <string name="clipboard_shizuku_status_ready_logs">Connected. Watching the device log for clipboard changes.</string>
+
+    <!-- Call history (Soduto protocol extension) -->
+    <string name="pref_plugin_calllog">Call History</string>
+    <string name="pref_plugin_calllog_desc">Let paired Soduto computers see this phone\'s call log</string>
+    <string name="calllog_permission_explanation">To share the call history with your computer, Soduto needs access to this phone\'s call log.</string>
 </resources>

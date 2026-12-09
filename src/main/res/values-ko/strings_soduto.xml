@@ -71,4 +71,9 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="clipboard_logs_summary">Shizuku를 사용하면 Soduto가 클립보드를 직접 읽습니다. 이 옵션을 켜면 대신 시스템 로그에서 거부된 클립보드 읽기를 감시합니다. 덜 안정적이지만 직접 읽기를 쓸 수 없는 환경에서 동작합니다.</string>
     <string name="clipboard_shizuku_status_ready_direct">연결됨. 클립보드를 직접 읽는 중입니다.</string>
     <string name="clipboard_shizuku_status_ready_logs">연결됨. 기기 로그에서 클립보드 변경을 감시하는 중입니다.</string>
+
+    <!-- Call history (Soduto protocol extension) -->
+    <string name="pref_plugin_calllog">통화 기록</string>
+    <string name="pref_plugin_calllog_desc">페어링된 Soduto 컴퓨터에 이 휴대전화의 통화 기록 표시</string>
+    <string name="calllog_permission_explanation">통화 기록을 컴퓨터와 공유하려면 Soduto가 이 휴대전화의 통화 기록에 접근할 수 있어야 합니다.</string>
 </resources>

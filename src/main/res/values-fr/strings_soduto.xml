@@ -71,4 +71,9 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="clipboard_logs_summary">Avec Shizuku, Soduto lit directement le presse-papiers. Activez ceci pour surveiller plutôt le journal système à la recherche de lectures refusées du presse-papiers. Moins fiable, mais utile là où la lecture directe n\'est pas disponible.</string>
     <string name="clipboard_shizuku_status_ready_direct">Connecté. Lecture directe du presse-papiers.</string>
     <string name="clipboard_shizuku_status_ready_logs">Connecté. Surveillance du journal de l\'appareil pour détecter les changements du presse-papiers.</string>
+
+    <!-- Call history (Soduto protocol extension) -->
+    <string name="pref_plugin_calllog">Historique des appels</string>
+    <string name="pref_plugin_calllog_desc">Laisser les ordinateurs Soduto associés voir le journal d\'appels de ce téléphone</string>
+    <string name="calllog_permission_explanation">Pour partager l\'historique des appels avec votre ordinateur, Soduto a besoin d\'accéder au journal d\'appels de ce téléphone.</string>
 </resources>

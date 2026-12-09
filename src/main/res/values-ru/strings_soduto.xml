@@ -71,4 +71,9 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="clipboard_logs_summary">С Shizuku Soduto читает буфер обмена напрямую. Включите, чтобы вместо этого отслеживать в системном журнале отклонённые обращения к буферу обмена. Менее надёжно, но работает там, где прямое чтение недоступно.</string>
     <string name="clipboard_shizuku_status_ready_direct">Подключено. Буфер обмена читается напрямую.</string>
     <string name="clipboard_shizuku_status_ready_logs">Подключено. Изменения буфера обмена отслеживаются по журналу устройства.</string>
+
+    <!-- Call history (Soduto protocol extension) -->
+    <string name="pref_plugin_calllog">История звонков</string>
+    <string name="pref_plugin_calllog_desc">Показывать сопряжённым компьютерам Soduto журнал вызовов этого телефона</string>
+    <string name="calllog_permission_explanation">Чтобы делиться историей звонков с компьютером, Soduto нужен доступ к журналу вызовов этого телефона.</string>
 </resources>
