@@ -23,6 +23,7 @@ All fields documented here are optional unless marked **required**.
 - [SMS Plugin Extensions](#sms-plugin-extensions)
   - [`kdeconnect.sms.request_conversations` and `kdeconnect.sms.request_thread_conversations` pagination](#sms-pagination-extension)
 - [Call History Plugin](#call-history-plugin)
+- [Phone Mirroring Plugin](#phone-mirroring-plugin)
 - [Webcam Plugin](#webcam-plugin)
   - [Overview](#overview)
   - [`kdeconnect.webcam.request_stream`](#kdeconnectwebcamrequest_stream)
@@ -405,6 +406,59 @@ Each entry:
 | `type` | string | `incoming`, `outgoing`, `missed`, `rejected`, `voicemail` or `blocked` |
 | `date` | integer | When the call started, milliseconds since the epoch |
 | `duration` | integer | Seconds the call was connected; 0 if it never was |
+
+
+---
+
+
+## Phone Mirroring Plugin
+
+Lets a client show and control the phone in a window of its own, like iPhone Mirroring: the apps run on a virtual display of the phone, so its own screen is left alone, and the window can be resized (the virtual display follows). It is a new plugin; a phone that doesn't support it doesn't declare the packet types.
+
+The phone runs [scrcpy](https://github.com/Genymobile/scrcpy)'s server (bundled, version 5.0.1) in Shizuku's shell process, so Shizuku has to be installed, running and allowed for Soduto. It needs Android 10 or later. The client speaks scrcpy's own binary protocol, so what follows only describes how the sockets are carried.
+
+### `kdeconnect.mirror.request`
+
+Sent by the client (Soduto macOS → Android). Declared by the phone in `incomingCapabilities`.
+
+| Field | Type | Description |
+|---|---|---|
+| `action` | string | `start`, `stop` or `status` (default). `status` only makes the phone send a `kdeconnect.mirror.status`. |
+| `width`, `height` | integer | Size of the virtual display in pixels when starting (default 540 × 1170, each 240 to 4096) |
+| `dpi` | integer | Density of the virtual display (default 320, 120 to 640) |
+| `maxFps` | integer | Frame rate limit (default 60, 10 to 120) |
+| `bitrate` | integer | H.264 bitrate in bits per second (default 8000000, 1000000 to 40000000) |
+
+If Soduto isn't allowed in Shizuku yet, Shizuku asks on the phone and the session starts by itself once the user allows it.
+
+### `kdeconnect.mirror.status`
+
+Sent by the phone (Android → Soduto macOS) on every change. Declared in `outgoingCapabilities`.
+
+| Field | Type | Description |
+|---|---|---|
+| `state` | string | `idle`, `starting`, `running` or `error` |
+| `error` | string | With `state` `error`: `unsupported_android`, `shizuku_not_installed`, `shizuku_not_running`, `shizuku_outdated`, `shizuku_needs_permission`, `in_use` (another computer is mirroring), `server_failed`, `service_unavailable`, `server_not_written` or `server_not_started` |
+| `log` | string | With `server_failed`: the last lines scrcpy's server printed |
+| `shizukuInstalled`, `shizukuRunning`, `shizukuPermission` | boolean | Where the Shizuku setup stands, so the client can say what is left to do |
+| `sdk` | integer | The phone's Android SDK level |
+| `model` | string | The phone's model |
+
+### `kdeconnect.mirror.video`
+
+Sent by the phone once the server runs. It has no fields; its payload (size unknown, `-1`) is the server's video socket relayed byte for byte until the session ends: 64 bytes of device name, the codec id (`h264`), then scrcpy's session packets and frame packets (see scrcpy's `doc/develop.md`).
+
+### `kdeconnect.mirror.control`
+
+Sent by the client. `data` is one scrcpy control message (touch, key, text, scroll, clipboard, start app, resize display, back, reset video...) encoded in Base64, written to the server's control socket as it is.
+
+### `kdeconnect.mirror.device`
+
+Sent by the phone. `data` is a Base64 piece of what the server writes back on its control socket (clipboard changes, clipboard acknowledgements). Pieces keep their order and may split a message, so the client reassembles them.
+
+### `kdeconnect.mirror.apps.request` and `kdeconnect.mirror.apps`
+
+The client asks for the apps it can start; the phone answers with `count` and a payload holding a JSON object `{"apps": [{"package", "label", "icon"}]}`, sorted by label, `icon` a Base64 PNG of 96 × 96 pixels.
 
 
 ---
@@ -806,6 +860,13 @@ The following packet types are introduced by Soduto and do not exist in the base
 | `kdeconnect.webcam.camera_control` | macOS → Android | Webcam |
 | `kdeconnect.calllog.request` | macOS → Android | Call History |
 | `kdeconnect.calllog` | Android → macOS | Call History |
+| `kdeconnect.mirror.request` | macOS → Android | Phone Mirroring |
+| `kdeconnect.mirror.control` | macOS → Android | Phone Mirroring |
+| `kdeconnect.mirror.apps.request` | macOS → Android | Phone Mirroring |
+| `kdeconnect.mirror.status` | Android → macOS | Phone Mirroring |
+| `kdeconnect.mirror.video` | Android → macOS | Phone Mirroring |
+| `kdeconnect.mirror.device` | Android → macOS | Phone Mirroring |
+| `kdeconnect.mirror.apps` | Android → macOS | Phone Mirroring |
 
 ### Compatibility
 
@@ -823,6 +884,7 @@ There is no separate extension version number. All features are detected per-fie
 | MousePad gesture extensions | Presence of `gestureType` in received `kdeconnect.mousepad.request` |
 | Webcam plugin | `kdeconnect.webcam.stream_status` in remote device `outgoingCapabilities` |
 | Call history | `kdeconnect.calllog.request` in remote device `incomingCapabilities` |
+| Phone mirroring | `kdeconnect.mirror.request` in remote device `incomingCapabilities` |
 | Continuous zoom / optical zoom levels | Presence of `opticalZooms` in received `stream_status` |
 | Desk View | `deskViewAvailable: true` in received `stream_status` |
 | Flash control | `flashAvailable: true` in received `stream_status` |

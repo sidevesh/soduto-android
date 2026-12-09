@@ -76,4 +76,13 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="pref_plugin_calllog">Historique des appels</string>
     <string name="pref_plugin_calllog_desc">Laisser les ordinateurs Soduto associés voir le journal d\'appels de ce téléphone</string>
     <string name="calllog_permission_explanation">Pour partager l\'historique des appels avec votre ordinateur, Soduto a besoin d\'accéder au journal d\'appels de ce téléphone.</string>
+
+    <!-- Phone mirroring (Soduto protocol extension) -->
+    <string name="pref_plugin_mirror">Recopie du téléphone</string>
+    <string name="pref_plugin_mirror_desc">Laisser les ordinateurs Soduto associés afficher et contrôler ce téléphone dans une fenêtre</string>
+    <string name="mirror_status_title">État de Shizuku</string>
+    <string name="mirror_status_ready">Prêt. Les ordinateurs Soduto associés peuvent recopier ce téléphone.</string>
+    <string name="mirror_status_needs_permission">Touchez pour autoriser Soduto à utiliser Shizuku</string>
+    <string name="mirror_status_not_running">Shizuku n\'est pas lancé. Touchez pour l\'ouvrir et le démarrer.</string>
+    <string name="mirror_status_not_installed">Shizuku n\'est pas installé. Touchez pour l\'obtenir.</string>
 </resources>
