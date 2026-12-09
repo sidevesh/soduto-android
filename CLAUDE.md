@@ -87,6 +87,7 @@ Each feature is a `Plugin` subclass annotated with `@PluginFactory`. KSP (`Class
 **Soduto-added plugins:**
 - `lock/` — `LockPlugin.kt` reads and controls the lock state of the remote device; sends `requestLocked` on connect, exposes `remoteIsLocked`, provides Lock/Unlock menu actions
 - `lockreceiver/` — `LockReceiverPlugin.kt` handles remote lock commands on Android; reports lock state changes via screen broadcasts; executes `lockNow()` via `DevicePolicyManager` when Device Admin is active (requires `KdeConnectDeviceAdminReceiver` registration in the manifest)
+- `calllog/` — `CallLogPlugin.kt` answers `kdeconnect.calllog.request` with the phone's call log (needs `READ_CALL_LOG`), for the Soduto macOS phone window's Recents
 - `systemvolumeprovider/` — `SystemVolumeProviderPlugin.kt` exposes Android audio streams to desktop via the `kdeconnect.systemvolume` packet type; `AndroidSinksProvider.kt` discovers streams and tracks volume changes via `ContentObserver`; settings UI in `SystemVolumeProviderSettingsFragment.kt`
 
 ### Security

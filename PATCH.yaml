@@ -771,6 +771,16 @@ patches:
         modifies listings for these locales, delete them again on rebase.
 
   added:
+    - file: src/main/java/org/kde/kdeconnect/plugins/calllog/CallLogPlugin.kt
+      intent: >-
+        Call History plugin: answers kdeconnect.calllog.request with the phone's call log
+        (kdeconnect.calllog) so a Soduto client can show phone call history. Needs READ_CALL_LOG;
+        documented in protocol-extensions.md. Other clients never declare the packet types.
+      conflict_prone: false
+      resolution_strategy: New file, never conflicts.
+      upstream_issue: null
+      drop_when: Never (Soduto-only feature)
+
     - file: src/main/java/org/kde/kdeconnect/plugins/clipboard/SodutoClipboardWatcher.kt
       intent: >-
         Notices background clipboard changes by watching the system log for our own denied clipboard

@@ -71,4 +71,9 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="clipboard_logs_summary">使用 Shizuku 时，Soduto 会直接读取剪贴板。开启后将改为监视系统日志中被拒绝的剪贴板读取。可靠性较低，但适用于无法直接读取的情况。</string>
     <string name="clipboard_shizuku_status_ready_direct">已连接。正在直接读取剪贴板。</string>
     <string name="clipboard_shizuku_status_ready_logs">已连接。正在通过设备日志监视剪贴板变化。</string>
+
+    <!-- Call history (Soduto protocol extension) -->
+    <string name="pref_plugin_calllog">通话记录</string>
+    <string name="pref_plugin_calllog_desc">让已配对的 Soduto 电脑查看这部手机的通话记录</string>
+    <string name="calllog_permission_explanation">要与电脑共享通话记录，Soduto 需要访问这部手机的通话记录。</string>
 </resources>

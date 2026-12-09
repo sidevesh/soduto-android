@@ -22,6 +22,7 @@ All fields documented here are optional unless marked **required**.
   - [`kdeconnect.mousepad.request` additions](#kdeconnectmousepadrequest-additions)
 - [SMS Plugin Extensions](#sms-plugin-extensions)
   - [`kdeconnect.sms.request_conversations` and `kdeconnect.sms.request_thread_conversations` pagination](#sms-pagination-extension)
+- [Call History Plugin](#call-history-plugin)
 - [Webcam Plugin](#webcam-plugin)
   - [Overview](#overview)
   - [`kdeconnect.webcam.request_stream`](#kdeconnectwebcamrequest_stream)
@@ -368,6 +369,43 @@ Both `kdeconnect.sms.request_conversations` and `kdeconnect.sms.request_thread_c
     Only the final response packet in a page carries `hasMore`. Non-final packets in a batch response omit the field (to save bandwidth and avoid sending redundant signals).
 
     Stock KDE Connect Desktop ignores unknown fields; this extension is backward-compatible.
+
+---
+
+
+## Call History Plugin
+
+Lets a client show the phone's call log, for example as the Recents list of a phone window. It is a new plugin with two packet types; a phone that doesn't support it doesn't declare them, and the client then doesn't offer phone call history at all.
+
+The phone needs the `READ_CALL_LOG` permission for the plugin to load, so the capability is only declared once the user has granted it.
+
+### `kdeconnect.calllog.request`
+
+Sent by the client (Soduto macOS → Android) to ask for the call log. Declared by the phone in `incomingCapabilities`.
+
+| Field | Type | Description |
+|---|---|---|
+| `limit` | integer | Most entries wanted, newest first. Default 100, at most 500. |
+| `since` | integer | Only entries newer than this time (milliseconds since the epoch). Default 0, meaning everything up to `limit`. |
+
+### `kdeconnect.calllog`
+
+The answer (Android → Soduto macOS). Declared by the phone in `outgoingCapabilities`.
+
+| Field | Type | Description |
+|---|---|---|
+| `calls` | array | Entries, newest first |
+
+Each entry:
+
+| Field | Type | Description |
+|---|---|---|
+| `number` | string | The other party's number; empty for withheld numbers |
+| `name` | string | The contact name the phone has cached for it (absent if none) |
+| `type` | string | `incoming`, `outgoing`, `missed`, `rejected`, `voicemail` or `blocked` |
+| `date` | integer | When the call started, milliseconds since the epoch |
+| `duration` | integer | Seconds the call was connected; 0 if it never was |
+
 
 ---
 
@@ -766,6 +804,8 @@ The following packet types are introduced by Soduto and do not exist in the base
 | `kdeconnect.webcam.request_stream` | macOS → Android | Webcam |
 | `kdeconnect.webcam.stream_status` | Android → macOS | Webcam |
 | `kdeconnect.webcam.camera_control` | macOS → Android | Webcam |
+| `kdeconnect.calllog.request` | macOS → Android | Call History |
+| `kdeconnect.calllog` | Android → macOS | Call History |
 
 ### Compatibility
 
@@ -782,6 +822,7 @@ There is no separate extension version number. All features are detected per-fie
 | MPRIS extensions | Presence of `canShuffle` / `canLoop` in received `kdeconnect.mpris` |
 | MousePad gesture extensions | Presence of `gestureType` in received `kdeconnect.mousepad.request` |
 | Webcam plugin | `kdeconnect.webcam.stream_status` in remote device `outgoingCapabilities` |
+| Call history | `kdeconnect.calllog.request` in remote device `incomingCapabilities` |
 | Continuous zoom / optical zoom levels | Presence of `opticalZooms` in received `stream_status` |
 | Desk View | `deskViewAvailable: true` in received `stream_status` |
 | Flash control | `flashAvailable: true` in received `stream_status` |
