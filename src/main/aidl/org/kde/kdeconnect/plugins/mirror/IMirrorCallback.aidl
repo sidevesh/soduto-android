@@ -6,6 +6,10 @@ interface IMirrorCallback {
     // session and frame headers, frame data)
     void onVideo(in byte[] data);
 
+    // A piece of the audio socket (when audio is on), exactly as scrcpy's server wrote it: the codec id,
+    // then frame headers and raw 16-bit stereo PCM
+    void onAudio(in byte[] data);
+
     // A piece of the control socket the server writes back (clipboard messages)
     void onDeviceMessage(in byte[] data);
 

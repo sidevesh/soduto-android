@@ -62,6 +62,7 @@ class MirrorPlugin : Plugin() {
     private val lock = Any()
     private var session: SodutoMirrorBackend? = null
     private var pipe: SodutoMirrorPipe? = null
+    private var audioPipe: SodutoMirrorPipe? = null
     private var running = false
 
     /** What the computer asked for, waiting for the user to allow Soduto in Shizuku. */
@@ -169,18 +170,20 @@ class MirrorPlugin : Plugin() {
         }
 
         val newPipe = SodutoMirrorPipe()
-        val listener = sessionListener(newPipe)
+        val newAudioPipe = if (request.getBoolean("audio", true) && device.supportsPacketType(PACKET_TYPE_AUDIO)) SodutoMirrorPipe() else null
+        val listener = sessionListener(newPipe, newAudioPipe)
         val newSession: SodutoMirrorBackend =
             if (shizukuReady) SodutoMirrorSession(context, listener) else SodutoMirrorAdbSession(context, listener)
         synchronized(lock) {
             session = newSession
             pipe = newPipe
+            audioPipe = newAudioPipe
             running = false
             activeOwner = this
             lastRequest = request
         }
         sendStatus(STATE_STARTING, null)
-        newSession.start(serverOptions(request))
+        newSession.start(serverOptions(request, newAudioPipe != null))
     }
 
     /** Wireless debugging isn't paired yet: a notification takes the user through it, then the session starts */
@@ -193,7 +196,7 @@ class MirrorPlugin : Plugin() {
         }
     }
 
-    private fun serverOptions(request: NetworkPacket): List<String> {
+    private fun serverOptions(request: NetworkPacket, audio: Boolean): List<String> {
         val width = request.getInt("width", 540).coerceIn(240, 4096)
         val height = request.getInt("height", 1170).coerceIn(240, 4096)
         val dpi = request.getInt("dpi", 320).coerceIn(120, 640)
@@ -201,7 +204,10 @@ class MirrorPlugin : Plugin() {
         val bitrate = request.getInt("bitrate", 8_000_000).coerceIn(1_000_000, 40_000_000)
         return listOf(
             "log_level=info",
-            "audio=false",
+            // Raw 48 kHz stereo PCM: nothing to decode on the computer. The phone itself is muted meanwhile.
+            "audio=$audio",
+            "audio_codec=raw",
+            "audio_dup=false",
             "video_codec=h264",
             "video_bit_rate=$bitrate",
             "max_fps=$fps",
@@ -215,7 +221,7 @@ class MirrorPlugin : Plugin() {
         )
     }
 
-    private fun sessionListener(ownPipe: SodutoMirrorPipe) = object : SodutoMirrorBackend.Listener {
+    private fun sessionListener(ownPipe: SodutoMirrorPipe, ownAudioPipe: SodutoMirrorPipe?) = object : SodutoMirrorBackend.Listener {
         override fun onStarted(error: String?, log: String?) {
             if (error != null) {
                 val request = synchronized(lock) { lastRequest }
@@ -235,11 +241,20 @@ class MirrorPlugin : Plugin() {
             device.sendPacket(NetworkPacket(PACKET_TYPE_VIDEO).apply {
                 payload = NetworkPacket.Payload(ownPipe, -1)
             })
+            if (ownAudioPipe != null) {
+                device.sendPacket(NetworkPacket(PACKET_TYPE_AUDIO).apply {
+                    payload = NetworkPacket.Payload(ownAudioPipe, -1)
+                })
+            }
             sendStatus(STATE_RUNNING, null)
         }
 
         override fun onVideo(data: ByteArray) {
             ownPipe.write(data)
+        }
+
+        override fun onAudio(data: ByteArray) {
+            ownAudioPipe?.write(data)
         }
 
         override fun onDeviceMessage(data: ByteArray) {
@@ -261,15 +276,19 @@ class MirrorPlugin : Plugin() {
     /** Forget this session (the server is already gone or never started) and free Shizuku's process. */
     private fun releaseSession(ownPipe: SodutoMirrorPipe) {
         val finished: SodutoMirrorBackend?
+        val audioPipeToFinish: SodutoMirrorPipe?
         synchronized(lock) {
             if (pipe !== ownPipe) return
             finished = session
+            audioPipeToFinish = audioPipe
             session = null
             pipe = null
+            audioPipe = null
             running = false
             if (activeOwner === this) activeOwner = null
         }
         ownPipe.finish()
+        audioPipeToFinish?.finish()
         finished?.stop()
     }
 
@@ -335,7 +354,7 @@ class MirrorPlugin : Plugin() {
     override val supportedPacketTypes: Array<String> =
         arrayOf(PACKET_TYPE_REQUEST, PACKET_TYPE_CONTROL, PACKET_TYPE_APPS_REQUEST)
     override val outgoingPacketTypes: Array<String> =
-        arrayOf(PACKET_TYPE_STATUS, PACKET_TYPE_VIDEO, PACKET_TYPE_DEVICE, PACKET_TYPE_APPS)
+        arrayOf(PACKET_TYPE_STATUS, PACKET_TYPE_VIDEO, PACKET_TYPE_AUDIO, PACKET_TYPE_DEVICE, PACKET_TYPE_APPS)
 
     companion object {
         private const val PACKET_TYPE_REQUEST = "kdeconnect.mirror.request"
@@ -343,6 +362,7 @@ class MirrorPlugin : Plugin() {
         private const val PACKET_TYPE_APPS_REQUEST = "kdeconnect.mirror.apps.request"
         private const val PACKET_TYPE_STATUS = "kdeconnect.mirror.status"
         private const val PACKET_TYPE_VIDEO = "kdeconnect.mirror.video"
+        private const val PACKET_TYPE_AUDIO = "kdeconnect.mirror.audio"
         private const val PACKET_TYPE_DEVICE = "kdeconnect.mirror.device"
         private const val PACKET_TYPE_APPS = "kdeconnect.mirror.apps"
 
