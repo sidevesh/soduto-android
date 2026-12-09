@@ -76,4 +76,13 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="pref_plugin_calllog">通话记录</string>
     <string name="pref_plugin_calllog_desc">让已配对的 Soduto 电脑查看这部手机的通话记录</string>
     <string name="calllog_permission_explanation">要与电脑共享通话记录，Soduto 需要访问这部手机的通话记录。</string>
+
+    <!-- Phone mirroring (Soduto protocol extension) -->
+    <string name="pref_plugin_mirror">手机镜像</string>
+    <string name="pref_plugin_mirror_desc">允许已配对的 Soduto 电脑在窗口中显示并控制这部手机</string>
+    <string name="mirror_status_title">Shizuku 状态</string>
+    <string name="mirror_status_ready">已就绪。已配对的 Soduto 电脑可以镜像这部手机。</string>
+    <string name="mirror_status_needs_permission">点按以允许 Soduto 使用 Shizuku</string>
+    <string name="mirror_status_not_running">Shizuku 未运行。点按以打开并启动它。</string>
+    <string name="mirror_status_not_installed">未安装 Shizuku。点按以获取。</string>
 </resources>
