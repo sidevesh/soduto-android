@@ -33,6 +33,7 @@ internal class SodutoMirrorAdbSession(
     @Volatile private var started = false
     private var shell: AdbStream? = null
     private var video: AdbStream? = null
+    private var audio: AdbStream? = null
     private var control: AdbStream? = null
     @Volatile private var controlOut: OutputStream? = null
 
@@ -85,6 +86,8 @@ internal class SodutoMirrorAdbSession(
             // The server listens once it is up: the video socket first, then the control socket
             val videoStream = connectSocket(socketName) ?: return
             video = videoStream
+            val audioStream = if (options.contains("audio=true")) (connectSocket(socketName) ?: return) else null
+            audio = audioStream
             val controlStream = connectSocket(socketName) ?: return
             control = controlStream
             controlOut = controlStream.openOutputStream()
@@ -92,6 +95,7 @@ internal class SodutoMirrorAdbSession(
             started = true
             listener.onStarted(null, null)
             thread("soduto-mirror-adb-device") { pump(controlStream.openInputStream()) { listener.onDeviceMessage(it) } }
+            if (audioStream != null) thread("soduto-mirror-adb-audio") { pump(audioStream.openInputStream()) { listener.onAudio(it) } }
             pump(videoStream.openInputStream()) { listener.onVideo(it) }
             end(0)
         } catch (e: Exception) {
@@ -156,7 +160,7 @@ internal class SodutoMirrorAdbSession(
     override fun stop() {
         if (closed) return
         closed = true
-        listOf(video, control, shell).forEach { stream ->
+        listOf(video, audio, control, shell).forEach { stream ->
             try { stream?.close() } catch (_: Exception) {}
         }
         try { SodutoMirrorAdb.manager(context).disconnect() } catch (_: Exception) {}

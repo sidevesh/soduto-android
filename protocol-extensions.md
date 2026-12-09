@@ -428,6 +428,7 @@ Sent by the client (Soduto macOS → Android). Declared by the phone in `incomin
 | `dpi` | integer | Density of the virtual display (default 320, 120 to 640) |
 | `maxFps` | integer | Frame rate limit (default 60, 10 to 120) |
 | `bitrate` | integer | H.264 bitrate in bits per second (default 8000000, 1000000 to 40000000) |
+| `audio` | boolean | Send the phone's audio too (default true, only if the client declares `kdeconnect.mirror.audio`). The phone itself is muted while it is mirrored. Needs Android 11 or later; where capture isn't possible the stream just says so and video carries on. |
 
 If Soduto isn't allowed in Shizuku yet, Shizuku asks on the phone and the session starts by itself once the user allows it. Without Shizuku, an unpaired phone posts a notification that walks the user through pairing with Wireless debugging (the pairing code is typed into the notification), and the session starts by itself once it is paired.
 
@@ -448,6 +449,10 @@ Sent by the phone (Android → Soduto macOS) on every change. Declared in `outgo
 ### `kdeconnect.mirror.video`
 
 Sent by the phone once the server runs. It has no fields; its payload (size unknown, `-1`) is the server's video socket relayed byte for byte until the session ends: 64 bytes of device name, the codec id (`h264`), then scrcpy's session packets and frame packets (see scrcpy's `doc/develop.md`).
+
+### `kdeconnect.mirror.audio`
+
+Sent by the phone right after `kdeconnect.mirror.video`, when audio was asked for. No fields; its payload (size unknown, `-1`) is the server's audio socket relayed byte for byte: the codec id (`raw`, or `0` when the phone couldn't capture audio), then frame packets with the same 12-byte header as video, each holding raw signed 16-bit little-endian stereo PCM at 48000 Hz.
 
 ### `kdeconnect.mirror.control`
 
@@ -866,6 +871,7 @@ The following packet types are introduced by Soduto and do not exist in the base
 | `kdeconnect.mirror.apps.request` | macOS → Android | Phone Mirroring |
 | `kdeconnect.mirror.status` | Android → macOS | Phone Mirroring |
 | `kdeconnect.mirror.video` | Android → macOS | Phone Mirroring |
+| `kdeconnect.mirror.audio` | Android → macOS | Phone Mirroring |
 | `kdeconnect.mirror.device` | Android → macOS | Phone Mirroring |
 | `kdeconnect.mirror.apps` | Android → macOS | Phone Mirroring |
 

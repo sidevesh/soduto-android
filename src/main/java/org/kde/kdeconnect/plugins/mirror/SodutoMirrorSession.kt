@@ -39,6 +39,7 @@ internal class SodutoMirrorSession(
 
     private val callback = object : IMirrorCallback.Stub() {
         override fun onVideo(data: ByteArray) = listener.onVideo(data)
+        override fun onAudio(data: ByteArray) = listener.onAudio(data)
         override fun onDeviceMessage(data: ByteArray) = listener.onDeviceMessage(data)
         override fun onEnded(exitCode: Int, log: String) = listener.onEnded(exitCode, log)
     }

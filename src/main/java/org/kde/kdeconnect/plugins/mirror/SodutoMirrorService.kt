@@ -92,7 +92,9 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
 
         @Volatile private var closed = false
         @Volatile private var controlOut: OutputStream? = null
+        private val withAudio = options.contains("audio=true")
         private var video: LocalSocket? = null
+        private var audio: LocalSocket? = null
         private var control: LocalSocket? = null
 
         init {
@@ -136,14 +138,16 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
             end(code)
         }
 
-        // The server connects its video socket first, then its control socket
+        // The server connects its video socket first, then its audio socket (if audio is on), then its control socket
         private fun acceptAndRelay() {
             try {
                 val v = listener.accept().also { video = it }
+                val a = if (withAudio) listener.accept().also { audio = it } else null
                 val c = listener.accept().also { control = it }
                 listener.close()
                 controlOut = c.outputStream
                 thread("soduto-mirror-device") { pump(c) { callback.onDeviceMessage(it) } }
+                if (a != null) thread("soduto-mirror-audio") { pump(a) { callback.onAudio(it) } }
                 pump(v) { callback.onVideo(it) }
             } catch (_: IOException) {
                 // Closed, or the server died before it connected: the log reader reports the exit
@@ -192,6 +196,7 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
             closed = true
             try { listener.close() } catch (_: IOException) {}
             try { video?.close() } catch (_: IOException) {}
+            try { audio?.close() } catch (_: IOException) {}
             try { control?.close() } catch (_: IOException) {}
             process.destroy()
         }

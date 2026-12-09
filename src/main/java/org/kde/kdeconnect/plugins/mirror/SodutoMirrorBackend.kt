@@ -16,6 +16,7 @@ internal interface SodutoMirrorBackend {
         /** The server is running (or why it couldn't be started: [error] set). */
         fun onStarted(error: String?, log: String?)
         fun onVideo(data: ByteArray)
+        fun onAudio(data: ByteArray)
         fun onDeviceMessage(data: ByteArray)
         fun onEnded(exitCode: Int, log: String)
     }
