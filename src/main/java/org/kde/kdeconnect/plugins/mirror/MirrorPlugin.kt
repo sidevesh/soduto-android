@@ -60,12 +60,13 @@ class MirrorPlugin : Plugin() {
     }
 
     private val lock = Any()
-    private var session: SodutoMirrorSession? = null
+    private var session: SodutoMirrorBackend? = null
     private var pipe: SodutoMirrorPipe? = null
     private var running = false
 
     /** What the computer asked for, waiting for the user to allow Soduto in Shizuku. */
     private var pendingStart: NetworkPacket? = null
+    private var lastRequest: NetworkPacket? = null
 
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode != SodutoShizuku.PERMISSION_REQUEST_CODE) return@OnRequestPermissionResultListener
@@ -142,32 +143,54 @@ class MirrorPlugin : Plugin() {
             sendStatus(STATE_ERROR, ERROR_UNSUPPORTED_ANDROID)
             return
         }
-        if (!SodutoShizuku.isBinderAlive()) {
-            sendStatus(STATE_ERROR, if (SodutoShizuku.isInstalled(context)) ERROR_SHIZUKU_NOT_RUNNING else ERROR_SHIZUKU_NOT_INSTALLED)
-            return
-        }
-        if (SodutoShizuku.isUnsupported()) {
-            sendStatus(STATE_ERROR, ERROR_SHIZUKU_OUTDATED)
-            return
-        }
-        if (!SodutoShizuku.hasPermission()) {
-            // Shizuku asks on this phone; the answer starts the session
-            synchronized(lock) { pendingStart = request }
-            sendStatus(STATE_ERROR, ERROR_SHIZUKU_NEEDS_PERMISSION)
-            SodutoShizuku.requestPermission()
-            return
+        val shizukuReady = SodutoShizuku.isBinderAlive() && !SodutoShizuku.isUnsupported() && SodutoShizuku.hasPermission()
+        val adbPaired = SodutoMirrorAdb.isSupported() && SodutoMirrorAdb.isPaired(context)
+        if (!shizukuReady) {
+            if (SodutoShizuku.isUnsupported()) {
+                sendStatus(STATE_ERROR, ERROR_SHIZUKU_OUTDATED)
+                return
+            }
+            if (SodutoShizuku.isBinderAlive() && !adbPaired) {
+                // Shizuku asks on this phone; the answer starts the session
+                synchronized(lock) { pendingStart = request }
+                sendStatus(STATE_ERROR, ERROR_SHIZUKU_NEEDS_PERMISSION)
+                SodutoShizuku.requestPermission()
+                return
+            }
+            if (!adbPaired) {
+                if (SodutoMirrorAdb.isSupported()) {
+                    // No Shizuku: wireless debugging, once paired, does the same
+                    waitForAdbPairing(request)
+                } else {
+                    sendStatus(STATE_ERROR, if (SodutoShizuku.isInstalled(context)) ERROR_SHIZUKU_NOT_RUNNING else ERROR_SHIZUKU_NOT_INSTALLED)
+                }
+                return
+            }
         }
 
         val newPipe = SodutoMirrorPipe()
-        val newSession = SodutoMirrorSession(context, sessionListener(newPipe))
+        val listener = sessionListener(newPipe)
+        val newSession: SodutoMirrorBackend =
+            if (shizukuReady) SodutoMirrorSession(context, listener) else SodutoMirrorAdbSession(context, listener)
         synchronized(lock) {
             session = newSession
             pipe = newPipe
             running = false
             activeOwner = this
+            lastRequest = request
         }
         sendStatus(STATE_STARTING, null)
         newSession.start(serverOptions(request))
+    }
+
+    /** Wireless debugging isn't paired yet: a notification takes the user through it, then the session starts */
+    private fun waitForAdbPairing(request: NetworkPacket) {
+        synchronized(lock) { pendingStart = request }
+        sendStatus(STATE_ERROR, ERROR_ADB_NEEDS_PAIRING)
+        SodutoMirrorAdbPairing.begin(context) {
+            val waiting = synchronized(lock) { pendingStart.also { pendingStart = null } }
+            if (waiting != null) ThreadHelper.runOnNewThread { startSession(waiting) }
+        }
     }
 
     private fun serverOptions(request: NetworkPacket): List<String> {
@@ -192,11 +215,17 @@ class MirrorPlugin : Plugin() {
         )
     }
 
-    private fun sessionListener(ownPipe: SodutoMirrorPipe) = object : SodutoMirrorSession.Listener {
+    private fun sessionListener(ownPipe: SodutoMirrorPipe) = object : SodutoMirrorBackend.Listener {
         override fun onStarted(error: String?, log: String?) {
             if (error != null) {
-                sendStatus(STATE_ERROR, error, log)
+                val request = synchronized(lock) { lastRequest }
                 releaseSession(ownPipe)
+                if (error == ERROR_ADB_NEEDS_PAIRING && request != null) {
+                    // The phone's adb daemon forgot us: pair again, then carry on
+                    waitForAdbPairing(request)
+                } else {
+                    sendStatus(STATE_ERROR, error, log)
+                }
                 return
             }
             synchronized(lock) {
@@ -231,7 +260,7 @@ class MirrorPlugin : Plugin() {
 
     /** Forget this session (the server is already gone or never started) and free Shizuku's process. */
     private fun releaseSession(ownPipe: SodutoMirrorPipe) {
-        val finished: SodutoMirrorSession?
+        val finished: SodutoMirrorBackend?
         synchronized(lock) {
             if (pipe !== ownPipe) return
             finished = session
@@ -245,6 +274,7 @@ class MirrorPlugin : Plugin() {
     }
 
     private fun stopSession() {
+        synchronized(lock) { pendingStart = null }
         val currentPipe = synchronized(lock) { pipe } ?: return
         releaseSession(currentPipe)
         sendStatus(STATE_IDLE, null)
@@ -258,6 +288,8 @@ class MirrorPlugin : Plugin() {
         np["shizukuInstalled"] = SodutoShizuku.isInstalled(context)
         np["shizukuRunning"] = SodutoShizuku.isBinderAlive()
         np["shizukuPermission"] = SodutoShizuku.hasPermission()
+        np["adbSupported"] = SodutoMirrorAdb.isSupported()
+        np["adbPaired"] = SodutoMirrorAdb.isPaired(context)
         np["sdk"] = Build.VERSION.SDK_INT
         np["model"] = Build.MODEL
         device.sendPacket(np)
@@ -324,6 +356,7 @@ class MirrorPlugin : Plugin() {
         private const val ERROR_SHIZUKU_NOT_RUNNING = "shizuku_not_running"
         private const val ERROR_SHIZUKU_OUTDATED = "shizuku_outdated"
         private const val ERROR_SHIZUKU_NEEDS_PERMISSION = "shizuku_needs_permission"
+        private const val ERROR_ADB_NEEDS_PAIRING = "adb_needs_pairing"
         private const val ERROR_IN_USE = "in_use"
         private const val ERROR_SERVER_FAILED = "server_failed"
 

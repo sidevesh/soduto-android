@@ -315,6 +315,12 @@ dependencies {
     // Soduto: optional automatic clipboard sync through Shizuku instead of ADB-granted READ_LOGS
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    // Soduto: wireless debugging as the way to run the phone mirroring server without Shizuku. Its own
+    // Bouncy Castle (jdk15to18) would clash with the one we already have.
+    implementation(libs.libadb.android) {
+        exclude(group = "org.bouncycastle", module = "bcprov-jdk15to18")
+    }
+    implementation(libs.conscrypt.android)
     implementation(libs.lsposed.hiddenapibypass) // reaches the hidden clipboard service from the Shizuku helper process
 
     ksp(libs.classindexksp)

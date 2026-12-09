@@ -85,4 +85,13 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="mirror_status_needs_permission">点按以允许 Soduto 使用 Shizuku</string>
     <string name="mirror_status_not_running">Shizuku 未运行。点按以打开并启动它。</string>
     <string name="mirror_status_not_installed">未安装 Shizuku。点按以获取。</string>
+    <string name="mirror_adb_pairing_title">为手机镜像配对 Soduto</string>
+    <string name="mirror_adb_pairing_waiting">打开“设置”→“开发者选项”→“无线调试”→“使用配对码配对设备”。随后此通知会要求输入配对码。</string>
+    <string name="mirror_adb_pairing_found">请输入配对对话框中显示的六位数字代码。</string>
+    <string name="mirror_adb_pairing_enter">输入代码</string>
+    <string name="mirror_adb_pairing_code_label">配对码</string>
+    <string name="mirror_adb_pairing_done">已配对</string>
+    <string name="mirror_adb_pairing_done_text">现在可以开始手机镜像了。</string>
+    <string name="mirror_adb_pairing_failed">配对失败</string>
+    <string name="mirror_adb_pairing_failed_text">请检查配对码，或重新打开配对对话框。</string>
 </resources>

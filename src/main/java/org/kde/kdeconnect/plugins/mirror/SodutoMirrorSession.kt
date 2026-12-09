@@ -23,15 +23,8 @@ import java.io.IOException
  */
 internal class SodutoMirrorSession(
     private val context: Context,
-    private val listener: Listener,
-) {
-    interface Listener {
-        /** The server is running (or why it couldn't be started: [error] set). */
-        fun onStarted(error: String?, log: String?)
-        fun onVideo(data: ByteArray)
-        fun onDeviceMessage(data: ByteArray)
-        fun onEnded(exitCode: Int, log: String)
-    }
+    private val listener: SodutoMirrorBackend.Listener,
+) : SodutoMirrorBackend {
 
     private val lock = Any()
     private var service: ISodutoMirrorService? = null
@@ -67,8 +60,7 @@ internal class SodutoMirrorSession(
         }
     }
 
-    /** Starts the server with these `key=value` options. The result comes back through the listener. */
-    fun start(options: List<String>) {
+    override fun start(options: List<String>) {
         synchronized(lock) {
             if (bound) return
             bound = true
@@ -89,7 +81,7 @@ internal class SodutoMirrorSession(
                 listener.onStarted("server_not_written", null)
                 return
             }
-            if (!connected.start(SERVER_VERSION, options.toTypedArray(), callback)) {
+            if (!connected.start(SodutoMirrorBackend.SERVER_VERSION, options.toTypedArray(), callback)) {
                 listener.onStarted("server_not_started", null)
                 return
             }
@@ -104,7 +96,7 @@ internal class SodutoMirrorSession(
     }
 
     private fun uploadServer(connected: ISodutoMirrorService): Boolean {
-        val jar = context.assets.open(SERVER_ASSET).use { it.readBytes() }
+        val jar = context.assets.open(SodutoMirrorBackend.SERVER_ASSET).use { it.readBytes() }
         var offset = 0
         while (offset < jar.size) {
             val end = minOf(offset + UPLOAD_CHUNK, jar.size)
@@ -114,7 +106,7 @@ internal class SodutoMirrorSession(
         return jar.isNotEmpty()
     }
 
-    fun sendControl(message: ByteArray) {
+    override fun sendControl(message: ByteArray) {
         val connected = synchronized(lock) { service } ?: return
         try {
             connected.sendControl(message)
@@ -122,7 +114,7 @@ internal class SodutoMirrorSession(
         }
     }
 
-    fun stop() {
+    override fun stop() {
         val connected: ISodutoMirrorService?
         synchronized(lock) {
             if (!bound) return
@@ -147,8 +139,5 @@ internal class SodutoMirrorSession(
         private const val SERVICE_VERSION = 1
         private const val UPLOAD_CHUNK = 256 * 1024
 
-        /** The scrcpy server bundled in assets: the server refuses to run with a different version string. */
-        const val SERVER_VERSION = "5.0.1"
-        const val SERVER_ASSET = "scrcpy-server-v5.0.1.jar"
     }
 }
