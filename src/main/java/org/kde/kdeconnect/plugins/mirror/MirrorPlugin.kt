@@ -260,7 +260,7 @@ class MirrorPlugin : Plugin() {
 
     /** Forget this session (the server is already gone or never started) and free Shizuku's process. */
     private fun releaseSession(ownPipe: SodutoMirrorPipe) {
-        val finished: SodutoMirrorSession?
+        val finished: SodutoMirrorBackend?
         synchronized(lock) {
             if (pipe !== ownPipe) return
             finished = session
