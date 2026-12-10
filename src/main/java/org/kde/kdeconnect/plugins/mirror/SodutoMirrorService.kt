@@ -151,13 +151,33 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
             end(code)
         }
 
+        /**
+         * The next connection from the server we started. Abstract sockets have no file permissions, so anything
+         * that connects before the server does (another app, guessing the name) is turned away: the phone's
+         * screen and input must only ever go to and from scrcpy's server.
+         */
+        private fun acceptTrusted(): LocalSocket {
+            while (true) {
+                val socket = listener.accept()
+                val uid = try {
+                    socket.peerCredentials.uid
+                } catch (_: IOException) {
+                    -1
+                }
+                // The server runs as the shell user (2000), which it drops to itself when started as root
+                if (uid == android.os.Process.myUid() || uid == 2000 || uid == 0) return socket
+                Log.w(TAG, "Turned away a connection from uid $uid")
+                try { socket.close() } catch (_: IOException) {}
+            }
+        }
+
         // The server connects its video socket first, then its audio socket, then its control socket, each one only
         // if that part is on (an audio-only session has just the audio socket)
         private fun acceptAndRelay() {
             try {
-                val v = if (withVideo) listener.accept().also { video = it } else null
-                val a = if (withAudio) listener.accept().also { audio = it } else null
-                val c = if (withControl) listener.accept().also { control = it } else null
+                val v = if (withVideo) acceptTrusted().also { video = it } else null
+                val a = if (withAudio) acceptTrusted().also { audio = it } else null
+                val c = if (withControl) acceptTrusted().also { control = it } else null
                 listener.close()
                 controlOut = c?.outputStream
                 if (c != null) thread("soduto-mirror-device") { pump(c) { callback.onDeviceMessage(it) } }
