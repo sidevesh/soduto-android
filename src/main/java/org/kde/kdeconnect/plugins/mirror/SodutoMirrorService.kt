@@ -8,7 +8,6 @@ package org.kde.kdeconnect.plugins.mirror
 
 import android.net.LocalServerSocket
 import android.net.LocalSocket
-import android.os.Process
 import android.os.RemoteException
 import android.util.Log
 import java.io.File
@@ -166,7 +165,7 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
                     -1
                 }
                 // The server runs as the shell user (2000), which it drops to itself when started as root
-                if (uid == Process.myUid() || uid == 2000 || uid == 0) return socket
+                if (uid == android.os.Process.myUid() || uid == 2000 || uid == 0) return socket
                 Log.w(TAG, "Turned away a connection from uid $uid")
                 try { socket.close() } catch (_: IOException) {}
             }
