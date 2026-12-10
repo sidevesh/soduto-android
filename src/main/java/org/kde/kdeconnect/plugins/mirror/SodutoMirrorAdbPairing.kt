@@ -13,6 +13,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -37,6 +39,8 @@ internal object SodutoMirrorAdbPairing {
     private const val GIVE_UP_MS = 5 * 60 * 1000L
 
     private var mdns: AdbMdns? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var giveUp: Runnable? = null
 
     /** Called once the pairing worked, for whoever was waiting for it */
     @Volatile var onPaired: (() -> Unit)? = null
@@ -54,10 +58,11 @@ internal object SodutoMirrorAdbPairing {
         }
         mdns = discovery
         discovery.start()
-        ThreadHelper.runOnNewThread {
-            Thread.sleep(GIVE_UP_MS)
-            stop(app, dismiss = true)
-        }
+        // Stop looking after a while, counted from the latest begin(), not from an earlier one
+        giveUp?.let { handler.removeCallbacks(it) }
+        val timeout = Runnable { stop(app, dismiss = true) }
+        giveUp = timeout
+        handler.postDelayed(timeout, GIVE_UP_MS)
     }
 
     @Synchronized
@@ -67,6 +72,8 @@ internal object SodutoMirrorAdbPairing {
         } catch (_: Exception) {
         }
         mdns = null
+        giveUp?.let { handler.removeCallbacks(it) }
+        giveUp = null
         if (dismiss) cancel(context)
     }
 
