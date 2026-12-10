@@ -165,8 +165,8 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
                 } catch (_: IOException) {
                     -1
                 }
-                // The server runs as this process's user (the shell user, or root where Shizuku runs as root)
-                if (uid == Process.myUid() || uid == 0) return socket
+                // The server runs as the shell user (2000), which it drops to itself when started as root
+                if (uid == Process.myUid() || uid == 2000 || uid == 0) return socket
                 Log.w(TAG, "Turned away a connection from uid $uid")
                 try { socket.close() } catch (_: IOException) {}
             }
