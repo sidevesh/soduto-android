@@ -65,6 +65,7 @@ class MirrorPlugin : Plugin() {
         val request: NetworkPacket,
         val pipe: SodutoMirrorPipe,
         val audioPipe: SodutoMirrorPipe?,
+        val video: Boolean,
     ) {
         var backend: SodutoMirrorBackend? = null
         var running = false
@@ -187,7 +188,13 @@ class MirrorPlugin : Plugin() {
         }
 
         val audioPipe = if (request.getBoolean("audio", true) && device.supportsPacketType(PACKET_TYPE_AUDIO)) SodutoMirrorPipe() else null
-        val state = SessionState(id, request, SodutoMirrorPipe(), audioPipe)
+        // An audio-only session (video off) carries the phone's sound for all the computer's windows
+        val video = request.getBoolean("video", true)
+        if (!video && audioPipe == null) {
+            sendStatus(id, STATE_ERROR, ERROR_SERVER_FAILED)
+            return
+        }
+        val state = SessionState(id, request, SodutoMirrorPipe(), audioPipe, video)
         val listener = sessionListener(state)
         val backend: SodutoMirrorBackend =
             if (shizukuReady) SodutoMirrorSession(context, listener) else SodutoMirrorAdbSession(context, listener)
@@ -197,7 +204,7 @@ class MirrorPlugin : Plugin() {
             activeOwner = this
         }
         sendStatus(id, STATE_STARTING, null)
-        backend.start(serverOptions(request, audioPipe != null))
+        backend.start(serverOptions(request, audioPipe != null, video))
     }
 
     /** Wireless debugging isn't paired yet: a notification takes the user through it, then the sessions start */
@@ -210,7 +217,10 @@ class MirrorPlugin : Plugin() {
         }
     }
 
-    private fun serverOptions(request: NetworkPacket, audio: Boolean): List<String> {
+    private fun serverOptions(request: NetworkPacket, audio: Boolean, video: Boolean): List<String> {
+        if (!video) {
+            return listOf("log_level=info", "video=false", "control=false", "audio=true", "audio_codec=raw", "audio_dup=false")
+        }
         val width = request.getInt("width", 540).coerceIn(240, 4096)
         val height = request.getInt("height", 1170).coerceIn(240, 4096)
         val dpi = request.getInt("dpi", 320).coerceIn(120, 640)
@@ -232,6 +242,8 @@ class MirrorPlugin : Plugin() {
             // The on-screen keyboard belongs on the virtual display, not on the phone
             "display_ime_policy=local",
             "clipboard_autosync=true",
+            // Pokes the virtual display now and then so it doesn't go to sleep while the window is open
+            "keep_active=${request.getBoolean("keepAwake", true)}",
         )
     }
 
@@ -252,10 +264,12 @@ class MirrorPlugin : Plugin() {
                 if (sessions[state.id] !== state) return
                 state.running = true
             }
-            device.sendPacket(NetworkPacket(PACKET_TYPE_VIDEO).apply {
-                this["session"] = state.id
-                payload = NetworkPacket.Payload(state.pipe, -1)
-            })
+            if (state.video) {
+                device.sendPacket(NetworkPacket(PACKET_TYPE_VIDEO).apply {
+                    this["session"] = state.id
+                    payload = NetworkPacket.Payload(state.pipe, -1)
+                })
+            }
             if (state.audioPipe != null) {
                 device.sendPacket(NetworkPacket(PACKET_TYPE_AUDIO).apply {
                     this["session"] = state.id
@@ -399,7 +413,7 @@ class MirrorPlugin : Plugin() {
         private const val ERROR_SERVER_FAILED = "server_failed"
 
         private const val ICON_SIZE = 96
-        private const val MAX_SESSIONS = 4
+        private const val MAX_SESSIONS = 5
 
         /** The phone has one set of Shizuku-side helpers: one mirroring session at a time. */
         @Volatile private var activeOwner: MirrorPlugin? = null

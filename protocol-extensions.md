@@ -419,7 +419,7 @@ The phone runs [scrcpy](https://github.com/Genymobile/scrcpy)'s server (bundled,
 
 ### Sessions (windows)
 
-A client can open several mirroring windows at once, each one a *session* with its own scrcpy server and virtual display. The client picks the session number (a small integer, 1 or more) and every packet below except the apps ones carries it as `session`; packets without it mean session 0. The phone runs at most 4 sessions (`too_many_windows` otherwise) and only for one computer at a time (`in_use`). The phone's audio is captured once, not per window, so the client should ask for `audio` in one session only.
+A client can open several mirroring windows at once, each one a *session* with its own scrcpy server and virtual display. The client picks the session number (a small integer, 1 or more) and every packet below except the apps ones carries it as `session`; packets without it mean session 0. The phone runs at most 5 sessions (`too_many_windows` otherwise) and only for one computer at a time (`in_use`). The phone's audio is captured once, not per window: a client that wants sound starts one audio-only session (session 0, with `video` false) for as long as any window is open, and asks its windows for `audio` false.
 
 ### `kdeconnect.mirror.request`
 
@@ -432,6 +432,8 @@ Sent by the client (Soduto macOS → Android). Declared by the phone in `incomin
 | `dpi` | integer | Density of the virtual display (default 320, 120 to 640) |
 | `maxFps` | integer | Frame rate limit (default 60, 10 to 120) |
 | `bitrate` | integer | H.264 bitrate in bits per second (default 8000000, 1000000 to 40000000) |
+| `video` | boolean | Default true. False starts an audio-only session: no virtual display, no video packet, no control; `audio` must be true. |
+| `keepAwake` | boolean | Default true. Keeps the session's virtual display from timing out while the window is open. |
 | `audio` | boolean | Send the phone's audio too (default true, only if the client declares `kdeconnect.mirror.audio`). The phone itself is muted while it is mirrored. Needs Android 11 or later; where capture isn't possible the stream just says so and video carries on. |
 
 If Soduto isn't allowed in Shizuku yet, Shizuku asks on the phone and the session starts by itself once the user allows it. Without Shizuku, an unpaired phone posts a notification that walks the user through pairing with Wireless debugging (the pairing code is typed into the notification), and the session starts by itself once it is paired.

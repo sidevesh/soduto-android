@@ -103,7 +103,9 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
 
         @Volatile private var closed = false
         @Volatile private var controlOut: OutputStream? = null
+        private val withVideo = !options.contains("video=false")
         private val withAudio = options.contains("audio=true")
+        private val withControl = !options.contains("control=false")
         private var video: LocalSocket? = null
         private var audio: LocalSocket? = null
         private var control: LocalSocket? = null
@@ -149,17 +151,18 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
             end(code)
         }
 
-        // The server connects its video socket first, then its audio socket (if audio is on), then its control socket
+        // The server connects its video socket first, then its audio socket, then its control socket, each one only
+        // if that part is on (an audio-only session has just the audio socket)
         private fun acceptAndRelay() {
             try {
-                val v = listener.accept().also { video = it }
+                val v = if (withVideo) listener.accept().also { video = it } else null
                 val a = if (withAudio) listener.accept().also { audio = it } else null
-                val c = listener.accept().also { control = it }
+                val c = if (withControl) listener.accept().also { control = it } else null
                 listener.close()
-                controlOut = c.outputStream
-                thread("soduto-mirror-device") { pump(c) { callback.onDeviceMessage(it) } }
+                controlOut = c?.outputStream
+                if (c != null) thread("soduto-mirror-device") { pump(c) { callback.onDeviceMessage(it) } }
                 if (a != null) thread("soduto-mirror-audio") { pump(a) { callback.onAudio(it) } }
-                pump(v) { callback.onVideo(it) }
+                if (v != null) thread("soduto-mirror-video") { pump(v) { callback.onVideo(it) } }
             } catch (_: IOException) {
                 // Closed, or the server died before it connected: the log reader reports the exit
             }
