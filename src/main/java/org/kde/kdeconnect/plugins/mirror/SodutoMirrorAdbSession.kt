@@ -94,21 +94,31 @@ internal class SodutoMirrorAdbSession(
             shell = shellStream
             thread("soduto-mirror-adb-log") { readLog(shellStream.openInputStream()) }
 
-            // The server listens once it is up: the video socket first, then the control socket
-            val videoStream = connectSocket(socketName) ?: return
+            // The server listens once it is up: video socket first, then audio, then control, each if it is on
+            val withVideo = !options.contains("video=false")
+            val withControl = !options.contains("control=false")
+            val videoStream = if (withVideo) (connectSocket(socketName) ?: return) else null
             video = videoStream
             val audioStream = if (options.contains("audio=true")) (connectSocket(socketName) ?: return) else null
             audio = audioStream
-            val controlStream = connectSocket(socketName) ?: return
+            val controlStream = if (withControl) (connectSocket(socketName) ?: return) else null
             control = controlStream
-            controlOut = controlStream.openOutputStream()
+            controlOut = controlStream?.openOutputStream()
 
             started = true
             listener.onStarted(null, null)
-            thread("soduto-mirror-adb-device") { pump(controlStream.openInputStream()) { listener.onDeviceMessage(it) } }
-            if (audioStream != null) thread("soduto-mirror-adb-audio") { pump(audioStream.openInputStream()) { listener.onAudio(it) } }
-            pump(videoStream.openInputStream()) { listener.onVideo(it) }
-            end(0)
+            if (controlStream != null) thread("soduto-mirror-adb-device") { pump(controlStream.openInputStream()) { listener.onDeviceMessage(it) } }
+            if (audioStream != null) {
+                thread("soduto-mirror-adb-audio") {
+                    pump(audioStream.openInputStream()) { listener.onAudio(it) }
+                    // An audio-only session ends with its audio
+                    if (videoStream == null) end(0)
+                }
+            }
+            if (videoStream != null) {
+                pump(videoStream.openInputStream()) { listener.onVideo(it) }
+                end(0)
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Could not run the scrcpy server through wireless debugging", e)
             if (!started) fail("server_not_started", e.message) else end(-1)
