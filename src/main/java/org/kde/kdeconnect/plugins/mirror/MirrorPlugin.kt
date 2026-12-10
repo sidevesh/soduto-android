@@ -59,23 +59,32 @@ class MirrorPlugin : Plugin() {
         return SodutoMirrorSettingsFragment.newInstance(pluginKey, device.deviceId, R.xml.mirrorplugin_preferences)
     }
 
-    private val lock = Any()
-    private var session: SodutoMirrorBackend? = null
-    private var pipe: SodutoMirrorPipe? = null
-    private var audioPipe: SodutoMirrorPipe? = null
-    private var running = false
+    /** One mirroring window of the computer: its own server and virtual display. */
+    private class SessionState(
+        val id: Int,
+        val request: NetworkPacket,
+        val pipe: SodutoMirrorPipe,
+        val audioPipe: SodutoMirrorPipe?,
+    ) {
+        var backend: SodutoMirrorBackend? = null
+        var running = false
+    }
 
-    /** What the computer asked for, waiting for the user to allow Soduto in Shizuku. */
-    private var pendingStart: NetworkPacket? = null
-    private var lastRequest: NetworkPacket? = null
+    private val lock = Any()
+    private val sessions = HashMap<Int, SessionState>()
+
+    /** What the computer asked for, waiting for the user to allow Soduto in Shizuku or to pair wireless debugging. */
+    private val pendingStarts = ArrayList<NetworkPacket>()
 
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode != SodutoShizuku.PERMISSION_REQUEST_CODE) return@OnRequestPermissionResultListener
-        val request = synchronized(lock) { pendingStart.also { pendingStart = null } }
-        if (request != null && grantResult == PackageManager.PERMISSION_GRANTED) {
-            ThreadHelper.runOnNewThread { startSession(request) }
-        } else if (request != null) {
-            sendStatus(STATE_ERROR, ERROR_SHIZUKU_NEEDS_PERMISSION)
+        val requests = synchronized(lock) { pendingStarts.toList().also { pendingStarts.clear() } }
+        for (request in requests) {
+            if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                ThreadHelper.runOnNewThread { startSession(request) }
+            } else {
+                sendStatus(sessionOf(request), STATE_ERROR, ERROR_SHIZUKU_NEEDS_PERMISSION)
+            }
         }
     }
 
@@ -91,16 +100,18 @@ class MirrorPlugin : Plugin() {
             Shizuku.removeRequestPermissionResultListener(permissionListener)
         } catch (_: Throwable) {
         }
-        stopSession()
+        stopAllSessions()
     }
+
+    private fun sessionOf(np: NetworkPacket): Int = np.getInt("session", 0)
 
     override fun onPacketReceived(np: NetworkPacket): Boolean {
         when (np.type) {
             PACKET_TYPE_REQUEST -> {
                 when (np.getString("action", "status")) {
                     "start" -> ThreadHelper.runOnNewThread { startSession(np) }
-                    "stop" -> stopSession()
-                    else -> sendStatus(currentState(), null)
+                    "stop" -> stopSession(sessionOf(np))
+                    else -> sendStatus(sessionOf(np), currentState(sessionOf(np)), null)
                 }
             }
             PACKET_TYPE_CONTROL -> {
@@ -110,7 +121,7 @@ class MirrorPlugin : Plugin() {
                 } catch (_: IllegalArgumentException) {
                     return true
                 }
-                synchronized(lock) { session }?.sendControl(bytes)
+                synchronized(lock) { sessions[sessionOf(np)]?.backend }?.sendControl(bytes)
             }
             PACKET_TYPE_APPS_REQUEST -> ThreadHelper.runOnNewThread { sendApps() }
             else -> return false
@@ -118,43 +129,49 @@ class MirrorPlugin : Plugin() {
         return true
     }
 
-    // ── Session ───────────────────────────────────────────────────────────────
+    // ── Sessions ──────────────────────────────────────────────────────────────
 
-    private fun currentState(): String = synchronized(lock) {
+    private fun currentState(id: Int): String = synchronized(lock) {
+        val state = sessions[id]
         when {
-            running -> STATE_RUNNING
-            session != null -> STATE_STARTING
-            else -> STATE_IDLE
+            state == null -> STATE_IDLE
+            state.running -> STATE_RUNNING
+            else -> STATE_STARTING
         }
     }
 
     private fun startSession(request: NetworkPacket) {
+        val id = sessionOf(request)
         synchronized(lock) {
-            if (session != null) {
+            if (sessions.containsKey(id)) {
                 // Already going: the computer may have lost track of it, tell it again
-                sendStatus(currentState(), null)
+                sendStatus(id, currentState(id), null)
+                return
+            }
+            if (sessions.size >= MAX_SESSIONS) {
+                sendStatus(id, STATE_ERROR, ERROR_TOO_MANY)
                 return
             }
             if (activeOwner != null && activeOwner !== this) {
-                sendStatus(STATE_ERROR, ERROR_IN_USE)
+                sendStatus(id, STATE_ERROR, ERROR_IN_USE)
                 return
             }
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            sendStatus(STATE_ERROR, ERROR_UNSUPPORTED_ANDROID)
+            sendStatus(id, STATE_ERROR, ERROR_UNSUPPORTED_ANDROID)
             return
         }
         val shizukuReady = SodutoShizuku.isBinderAlive() && !SodutoShizuku.isUnsupported() && SodutoShizuku.hasPermission()
         val adbPaired = SodutoMirrorAdb.isSupported() && SodutoMirrorAdb.isPaired(context)
         if (!shizukuReady) {
             if (SodutoShizuku.isUnsupported()) {
-                sendStatus(STATE_ERROR, ERROR_SHIZUKU_OUTDATED)
+                sendStatus(id, STATE_ERROR, ERROR_SHIZUKU_OUTDATED)
                 return
             }
             if (SodutoShizuku.isBinderAlive() && !adbPaired) {
                 // Shizuku asks on this phone; the answer starts the session
-                synchronized(lock) { pendingStart = request }
-                sendStatus(STATE_ERROR, ERROR_SHIZUKU_NEEDS_PERMISSION)
+                synchronized(lock) { pendingStarts.add(request) }
+                sendStatus(id, STATE_ERROR, ERROR_SHIZUKU_NEEDS_PERMISSION)
                 SodutoShizuku.requestPermission()
                 return
             }
@@ -163,36 +180,33 @@ class MirrorPlugin : Plugin() {
                     // No Shizuku: wireless debugging, once paired, does the same
                     waitForAdbPairing(request)
                 } else {
-                    sendStatus(STATE_ERROR, if (SodutoShizuku.isInstalled(context)) ERROR_SHIZUKU_NOT_RUNNING else ERROR_SHIZUKU_NOT_INSTALLED)
+                    sendStatus(id, STATE_ERROR, if (SodutoShizuku.isInstalled(context)) ERROR_SHIZUKU_NOT_RUNNING else ERROR_SHIZUKU_NOT_INSTALLED)
                 }
                 return
             }
         }
 
-        val newPipe = SodutoMirrorPipe()
-        val newAudioPipe = if (request.getBoolean("audio", true) && device.supportsPacketType(PACKET_TYPE_AUDIO)) SodutoMirrorPipe() else null
-        val listener = sessionListener(newPipe, newAudioPipe)
-        val newSession: SodutoMirrorBackend =
+        val audioPipe = if (request.getBoolean("audio", true) && device.supportsPacketType(PACKET_TYPE_AUDIO)) SodutoMirrorPipe() else null
+        val state = SessionState(id, request, SodutoMirrorPipe(), audioPipe)
+        val listener = sessionListener(state)
+        val backend: SodutoMirrorBackend =
             if (shizukuReady) SodutoMirrorSession(context, listener) else SodutoMirrorAdbSession(context, listener)
+        state.backend = backend
         synchronized(lock) {
-            session = newSession
-            pipe = newPipe
-            audioPipe = newAudioPipe
-            running = false
+            sessions[id] = state
             activeOwner = this
-            lastRequest = request
         }
-        sendStatus(STATE_STARTING, null)
-        newSession.start(serverOptions(request, newAudioPipe != null))
+        sendStatus(id, STATE_STARTING, null)
+        backend.start(serverOptions(request, audioPipe != null))
     }
 
-    /** Wireless debugging isn't paired yet: a notification takes the user through it, then the session starts */
+    /** Wireless debugging isn't paired yet: a notification takes the user through it, then the sessions start */
     private fun waitForAdbPairing(request: NetworkPacket) {
-        synchronized(lock) { pendingStart = request }
-        sendStatus(STATE_ERROR, ERROR_ADB_NEEDS_PAIRING)
+        synchronized(lock) { pendingStarts.add(request) }
+        sendStatus(sessionOf(request), STATE_ERROR, ERROR_ADB_NEEDS_PAIRING)
         SodutoMirrorAdbPairing.begin(context) {
-            val waiting = synchronized(lock) { pendingStart.also { pendingStart = null } }
-            if (waiting != null) ThreadHelper.runOnNewThread { startSession(waiting) }
+            val waiting = synchronized(lock) { pendingStarts.toList().also { pendingStarts.clear() } }
+            for (pending in waiting) ThreadHelper.runOnNewThread { startSession(pending) }
         }
     }
 
@@ -221,86 +235,89 @@ class MirrorPlugin : Plugin() {
         )
     }
 
-    private fun sessionListener(ownPipe: SodutoMirrorPipe, ownAudioPipe: SodutoMirrorPipe?) = object : SodutoMirrorBackend.Listener {
+    private fun sessionListener(state: SessionState) = object : SodutoMirrorBackend.Listener {
         override fun onStarted(error: String?, log: String?) {
             if (error != null) {
-                val request = synchronized(lock) { lastRequest }
-                releaseSession(ownPipe)
-                if (error == ERROR_ADB_NEEDS_PAIRING && request != null) {
+                val request = state.request
+                releaseSession(state)
+                if (error == ERROR_ADB_NEEDS_PAIRING) {
                     // The phone's adb daemon forgot us: pair again, then carry on
                     waitForAdbPairing(request)
                 } else {
-                    sendStatus(STATE_ERROR, error, log)
+                    sendStatus(state.id, STATE_ERROR, error, log)
                 }
                 return
             }
             synchronized(lock) {
-                if (pipe !== ownPipe) return
-                running = true
+                if (sessions[state.id] !== state) return
+                state.running = true
             }
             device.sendPacket(NetworkPacket(PACKET_TYPE_VIDEO).apply {
-                payload = NetworkPacket.Payload(ownPipe, -1)
+                this["session"] = state.id
+                payload = NetworkPacket.Payload(state.pipe, -1)
             })
-            if (ownAudioPipe != null) {
+            if (state.audioPipe != null) {
                 device.sendPacket(NetworkPacket(PACKET_TYPE_AUDIO).apply {
-                    payload = NetworkPacket.Payload(ownAudioPipe, -1)
+                    this["session"] = state.id
+                    payload = NetworkPacket.Payload(state.audioPipe, -1)
                 })
             }
-            sendStatus(STATE_RUNNING, null)
+            sendStatus(state.id, STATE_RUNNING, null)
         }
 
         override fun onVideo(data: ByteArray) {
-            ownPipe.write(data)
+            state.pipe.write(data)
         }
 
         override fun onAudio(data: ByteArray) {
-            ownAudioPipe?.write(data)
+            state.audioPipe?.write(data)
         }
 
         override fun onDeviceMessage(data: ByteArray) {
             device.sendPacket(NetworkPacket(PACKET_TYPE_DEVICE).apply {
+                this["session"] = state.id
                 this["data"] = Base64.encodeToString(data, Base64.NO_WRAP)
             })
         }
 
         override fun onEnded(exitCode: Int, log: String) {
-            val current = synchronized(lock) { pipe === ownPipe }
-            releaseSession(ownPipe)
+            val current = synchronized(lock) { sessions[state.id] === state }
+            releaseSession(state)
             if (current) {
-                if (exitCode == 0 || exitCode == -1) sendStatus(STATE_IDLE, null)
-                else sendStatus(STATE_ERROR, ERROR_SERVER_FAILED, log)
+                if (exitCode == 0 || exitCode == -1) sendStatus(state.id, STATE_IDLE, null)
+                else sendStatus(state.id, STATE_ERROR, ERROR_SERVER_FAILED, log)
             }
         }
     }
 
-    /** Forget this session (the server is already gone or never started) and free Shizuku's process. */
-    private fun releaseSession(ownPipe: SodutoMirrorPipe) {
-        val finished: SodutoMirrorBackend?
-        val audioPipeToFinish: SodutoMirrorPipe?
+    /** Forget this session (its server is already gone or never started) and free what it used. */
+    private fun releaseSession(state: SessionState) {
         synchronized(lock) {
-            if (pipe !== ownPipe) return
-            finished = session
-            audioPipeToFinish = audioPipe
-            session = null
-            pipe = null
-            audioPipe = null
-            running = false
-            if (activeOwner === this) activeOwner = null
+            if (sessions[state.id] !== state) return
+            sessions.remove(state.id)
+            if (sessions.isEmpty() && activeOwner === this) activeOwner = null
         }
-        ownPipe.finish()
-        audioPipeToFinish?.finish()
-        finished?.stop()
+        state.pipe.finish()
+        state.audioPipe?.finish()
+        state.backend?.stop()
     }
 
-    private fun stopSession() {
-        synchronized(lock) { pendingStart = null }
-        val currentPipe = synchronized(lock) { pipe } ?: return
-        releaseSession(currentPipe)
-        sendStatus(STATE_IDLE, null)
+    private fun stopSession(id: Int) {
+        synchronized(lock) { pendingStarts.removeAll { sessionOf(it) == id } }
+        val state = synchronized(lock) { sessions[id] } ?: return
+        releaseSession(state)
+        sendStatus(id, STATE_IDLE, null)
     }
 
-    private fun sendStatus(state: String, error: String?, log: String? = null) {
+    private fun stopAllSessions() {
+        synchronized(lock) { pendingStarts.clear() }
+        val all = synchronized(lock) { sessions.values.toList() }
+        all.forEach { releaseSession(it) }
+    }
+
+    private fun sendStatus(id: Int, state: String, error: String?, log: String? = null) {
         val np = NetworkPacket(PACKET_TYPE_STATUS)
+        np["session"] = id
         np["state"] = state
         if (error != null) np["error"] = error
         if (!log.isNullOrEmpty()) np["log"] = log
@@ -377,10 +394,12 @@ class MirrorPlugin : Plugin() {
         private const val ERROR_SHIZUKU_OUTDATED = "shizuku_outdated"
         private const val ERROR_SHIZUKU_NEEDS_PERMISSION = "shizuku_needs_permission"
         private const val ERROR_ADB_NEEDS_PAIRING = "adb_needs_pairing"
+        private const val ERROR_TOO_MANY = "too_many_windows"
         private const val ERROR_IN_USE = "in_use"
         private const val ERROR_SERVER_FAILED = "server_failed"
 
         private const val ICON_SIZE = 96
+        private const val MAX_SESSIONS = 4
 
         /** The phone has one set of Shizuku-side helpers: one mirroring session at a time. */
         @Volatile private var activeOwner: MirrorPlugin? = null

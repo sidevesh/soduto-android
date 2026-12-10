@@ -417,6 +417,10 @@ Lets a client show and control the phone in a window of its own, like iPhone Mir
 
 The phone runs [scrcpy](https://github.com/Genymobile/scrcpy)'s server (bundled, version 5.0.1) with shell privileges: through Shizuku when it is installed, running and allowed for Soduto, and otherwise through the phone's own Wireless debugging (Android 11 or later), which Soduto pairs with once and then connects to by itself. It needs Android 10 or later. The client speaks scrcpy's own binary protocol, so what follows only describes how the sockets are carried.
 
+### Sessions (windows)
+
+A client can open several mirroring windows at once, each one a *session* with its own scrcpy server and virtual display. The client picks the session number (a small integer, 1 or more) and every packet below except the apps ones carries it as `session`; packets without it mean session 0. The phone runs at most 4 sessions (`too_many_windows` otherwise) and only for one computer at a time (`in_use`). The phone's audio is captured once, not per window, so the client should ask for `audio` in one session only.
+
 ### `kdeconnect.mirror.request`
 
 Sent by the client (Soduto macOS → Android). Declared by the phone in `incomingCapabilities`.
@@ -439,7 +443,7 @@ Sent by the phone (Android → Soduto macOS) on every change. Declared in `outgo
 | Field | Type | Description |
 |---|---|---|
 | `state` | string | `idle`, `starting`, `running` or `error` |
-| `error` | string | With `state` `error`: `unsupported_android`, `shizuku_not_installed`, `shizuku_not_running`, `shizuku_outdated`, `shizuku_needs_permission`, `adb_needs_pairing` (waiting for the user to pair Wireless debugging), `adb_unreachable` (Wireless debugging is off or the phone isn't on Wi-Fi), `in_use` (another computer is mirroring), `server_failed`, `service_unavailable`, `server_not_written` or `server_not_started` |
+| `error` | string | With `state` `error`: `unsupported_android`, `shizuku_not_installed`, `shizuku_not_running`, `shizuku_outdated`, `shizuku_needs_permission`, `adb_needs_pairing` (waiting for the user to pair Wireless debugging), `adb_unreachable` (Wireless debugging is off or the phone isn't on Wi-Fi), `too_many_windows`, `in_use` (another computer is mirroring), `server_failed`, `service_unavailable`, `server_not_written` or `server_not_started` |
 | `log` | string | With `server_failed`: the last lines scrcpy's server printed |
 | `shizukuInstalled`, `shizukuRunning`, `shizukuPermission` | boolean | Where the Shizuku setup stands, so the client can say what is left to do |
 | `adbSupported`, `adbPaired` | boolean | Whether Wireless debugging can be used instead (Android 11 or later), and whether Soduto is paired with it |

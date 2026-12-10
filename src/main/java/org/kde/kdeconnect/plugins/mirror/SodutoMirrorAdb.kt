@@ -33,6 +33,7 @@ internal object SodutoMirrorAdb {
     private const val KEY_PAIRED = "paired"
 
     private var instance: SodutoAdbManager? = null
+    private var users = 0
 
     fun isSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
@@ -42,6 +43,24 @@ internal object SodutoMirrorAdb {
 
     fun setPaired(context: Context, paired: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_PAIRED, paired).apply()
+    }
+
+    /** A mirroring window starts using the connection: it stays up until the last one is done */
+    @Synchronized
+    fun acquire() {
+        users++
+    }
+
+    /** A window is done; the last one disconnects from the adb daemon */
+    @Synchronized
+    fun release(context: Context) {
+        users = maxOf(0, users - 1)
+        if (users == 0) {
+            try {
+                instance?.disconnect()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     @Synchronized

@@ -14,13 +14,17 @@ interface ISodutoMirrorService {
     // is limited to about 1 MB). Returns false when it couldn't be written.
     boolean writeServer(in byte[] chunk, boolean first, boolean last) = 1;
 
-    // Starts the server with these key=value options. Its video and control sockets are relayed to
-    // the callback. Returns false when it couldn't be started.
-    boolean start(String version, in String[] options, IMirrorCallback callback) = 2;
+    // Starts a server with these key=value options. Its video, audio and control sockets are relayed to
+    // the callback. Returns the session id (more than 0), or 0 when it couldn't be started. Several servers
+    // can run at once, one per mirroring window.
+    int start(String version, in String[] options, IMirrorCallback callback) = 2;
 
-    // A scrcpy control message to hand to the server (input, clipboard, app start, resize...)
-    oneway void sendControl(in byte[] message) = 3;
+    // A scrcpy control message to hand to a session's server (input, clipboard, app start, resize...)
+    oneway void sendControl(int id, in byte[] message) = 3;
 
-    // Stops the server and closes everything
-    void stop() = 4;
+    // Stops one session's server and closes its sockets
+    void stop(int id) = 4;
+
+    // How many bytes the server file written earlier has (0 if none), to skip writing it again
+    long serverSize() = 5;
 }

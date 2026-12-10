@@ -30,6 +30,7 @@ internal class SodutoMirrorAdbSession(
     private val recentLog = ArrayDeque<String>()
 
     @Volatile private var closed = false
+    private var acquired = false
     @Volatile private var started = false
     private var shell: AdbStream? = null
     private var video: AdbStream? = null
@@ -43,6 +44,8 @@ internal class SodutoMirrorAdbSession(
 
     private fun run(options: List<String>) {
         val manager = SodutoMirrorAdb.manager(context)
+        SodutoMirrorAdb.acquire()
+        acquired = true
         try {
             if (!manager.isConnected && !manager.autoConnect(context, CONNECT_TIMEOUT_MS) && !manager.isConnected) {
                 fail("adb_unreachable")
@@ -59,19 +62,27 @@ internal class SodutoMirrorAdbSession(
         }
 
         try {
-            // Put the server where the shell user can run it: head reads exactly its size, then says so
+            // Put the server where the shell user can run it, unless it is there already: other windows may be
+            // running it, and a file that is running mustn't be written over
             val jar = context.assets.open(SodutoMirrorBackend.SERVER_ASSET).use { it.readBytes() }
-            val upload = manager.openStream("exec:head -c ${jar.size} > ${SodutoMirrorBackend.SERVER_PATH} && echo ok")
-            val answer = upload.use { stream ->
-                stream.openOutputStream().apply {
-                    write(jar)
-                    flush()
+            synchronized(SodutoMirrorAdb) {
+                val sizeStream = manager.openStream("exec:wc -c < ${SodutoMirrorBackend.SERVER_PATH} 2>/dev/null")
+                val existing = sizeStream.use { String(it.openInputStream().readBytes()).trim().toLongOrNull() }
+                if (existing != jar.size.toLong()) {
+                    // head reads exactly its size, then says so
+                    val upload = manager.openStream("exec:head -c ${jar.size} > ${SodutoMirrorBackend.SERVER_PATH} && echo ok")
+                    val answer = upload.use { stream ->
+                        stream.openOutputStream().apply {
+                            write(jar)
+                            flush()
+                        }
+                        String(stream.openInputStream().readBytes())
+                    }
+                    if (!answer.contains("ok")) {
+                        fail("server_not_written", answer)
+                        return
+                    }
                 }
-                String(stream.openInputStream().readBytes())
-            }
-            if (!answer.contains("ok")) {
-                fail("server_not_written", answer)
-                return
             }
 
             val scid = SecureRandom().nextInt() and 0x7fffffff
@@ -163,7 +174,10 @@ internal class SodutoMirrorAdbSession(
         listOf(video, audio, control, shell).forEach { stream ->
             try { stream?.close() } catch (_: Exception) {}
         }
-        try { SodutoMirrorAdb.manager(context).disconnect() } catch (_: Exception) {}
+        if (acquired) {
+            acquired = false
+            SodutoMirrorAdb.release(context)
+        }
     }
 
     private fun fail(error: String, detail: String? = null) {

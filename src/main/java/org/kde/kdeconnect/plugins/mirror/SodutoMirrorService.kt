@@ -31,10 +31,11 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
 
     private val lock = Any()
     private var jarOut: FileOutputStream? = null
-    private var session: Session? = null
+    private val sessions = HashMap<Int, Session>()
+    private var nextId = 1
 
     override fun destroy() {
-        stop()
+        stopAll()
         File(SodutoMirrorBackend.SERVER_PATH).delete()
         exitProcess(0)
     }
@@ -60,27 +61,37 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
         }
     }
 
-    override fun start(version: String, options: Array<String>, callback: IMirrorCallback): Boolean {
-        stop()
+    override fun start(version: String, options: Array<String>, callback: IMirrorCallback): Int {
         val started = try {
             Session(version, options.toList(), callback)
         } catch (e: Exception) {
             Log.w(TAG, "Could not start the scrcpy server", e)
-            return false
+            return 0
         }
-        synchronized(lock) { session = started }
+        val id = synchronized(lock) {
+            val id = nextId++
+            sessions[id] = started
+            id
+        }
         started.begin()
-        return true
+        return id
     }
 
-    override fun sendControl(message: ByteArray) {
-        val current = synchronized(lock) { session } ?: return
+    override fun sendControl(id: Int, message: ByteArray) {
+        val current = synchronized(lock) { sessions[id] } ?: return
         current.sendControl(message)
     }
 
-    override fun stop() {
-        val current = synchronized(lock) { session.also { session = null } }
+    override fun stop(id: Int) {
+        val current = synchronized(lock) { sessions.remove(id) }
         current?.close()
+    }
+
+    override fun serverSize(): Long = File(SodutoMirrorBackend.SERVER_PATH).let { if (it.isFile) it.length() else 0L }
+
+    private fun stopAll() {
+        val all = synchronized(lock) { sessions.values.toList().also { sessions.clear() } }
+        all.forEach { it.close() }
     }
 
     private class Session(version: String, options: List<String>, private val callback: IMirrorCallback) {
