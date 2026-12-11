@@ -415,7 +415,7 @@ Each entry:
 
 Lets a client show and control the phone in a window of its own, like iPhone Mirroring: the apps run on a virtual display of the phone, so its own screen is left alone, and the window can be resized (the virtual display follows). It is a new plugin; a phone that doesn't support it doesn't declare the packet types.
 
-The phone runs [scrcpy](https://github.com/Genymobile/scrcpy)'s server (bundled, version 5.0.1) with shell privileges: through Shizuku when it is installed, running and allowed for Soduto, and otherwise through the phone's own Wireless debugging (Android 11 or later), which Soduto pairs with once and then connects to by itself. It needs Android 10 or later. The client speaks scrcpy's own binary protocol, so what follows only describes how the sockets are carried.
+The phone runs [scrcpy](https://github.com/Genymobile/scrcpy)'s server (bundled, version 5.0.1) with shell privileges: through Shizuku when it is installed, running and allowed for Soduto, and otherwise through the phone's own Wireless debugging (Android 11 or later), which Soduto pairs with once and then connects to by itself. Two kinds of window exist: app windows (a virtual display, Android 10 or later) and mirroring the phone's own screen (`mode` `screen`, Android 6 or later through Shizuku, Android 11 or later through Wireless debugging). While any window is open the phone shows a notification with a Stop button, and, mirroring the screen, an optional badge on the screen. The client speaks scrcpy's own binary protocol, so what follows only describes how the sockets are carried.
 
 ### Sessions (windows)
 
@@ -428,6 +428,8 @@ Sent by the client (Soduto macOS → Android). Declared by the phone in `incomin
 | Field | Type | Description |
 |---|---|---|
 | `action` | string | `start`, `stop` or `status` (default). `status` only makes the phone send a `kdeconnect.mirror.status`. |
+| `mode` | string | `apps` (default): a virtual display for apps. `screen`: the phone's own screen, sized by `maxSize`; `width`, `height`, `dpi` don't apply, and the client can't resize it. |
+| `maxSize` | integer | With `screen`: the longest side of the picture in pixels (default 1920, 480 to 4096) |
 | `width`, `height` | integer | Size of the virtual display in pixels when starting (default 540 × 1170, each 240 to 4096) |
 | `dpi` | integer | Density of the virtual display (default 320, 120 to 640) |
 | `maxFps` | integer | Frame rate limit (default 60, 10 to 120) |
@@ -445,11 +447,13 @@ Sent by the phone (Android → Soduto macOS) on every change. Declared in `outgo
 | Field | Type | Description |
 |---|---|---|
 | `state` | string | `idle`, `starting`, `running` or `error` |
-| `error` | string | With `state` `error`: `unsupported_android`, `shizuku_not_installed`, `shizuku_not_running`, `shizuku_outdated`, `shizuku_needs_permission`, `adb_needs_pairing` (waiting for the user to pair Wireless debugging), `adb_unreachable` (Wireless debugging is off or the phone isn't on Wi-Fi), `too_many_windows`, `in_use` (another computer is mirroring), `server_failed`, `service_unavailable`, `server_not_written` or `server_not_started` |
+| `error` | string | With `state` `error`: `unsupported_android` (app windows need Android 10; mirroring the screen doesn't), `shizuku_not_installed`, `shizuku_not_running`, `shizuku_outdated`, `shizuku_needs_permission`, `adb_needs_pairing` (waiting for the user to pair Wireless debugging), `adb_unreachable` (Wireless debugging is off or the phone isn't on Wi-Fi), `too_many_windows`, `in_use` (another computer is mirroring), `server_failed`, `service_unavailable`, `server_not_written` or `server_not_started` |
 | `log` | string | With `server_failed`: the last lines scrcpy's server printed |
 | `shizukuInstalled`, `shizukuRunning`, `shizukuPermission` | boolean | Where the Shizuku setup stands, so the client can say what is left to do |
 | `adbSupported`, `adbPaired` | boolean | Whether Wireless debugging can be used instead (Android 11 or later), and whether Soduto is paired with it |
 | `sdk` | integer | The phone's Android SDK level |
+| `appWindows`, `screenMirroring` | boolean | Which kinds of window this phone can do (`appWindows` needs Android 10) |
+| `notice` | string | Trouble the server reported while it keeps running: `input_blocked` (the phone's maker blocks injected input; Xiaomi and some others need Developer options > USB debugging (Security settings), then a restart) or `encoder_failed` (the phone's video encoder failed) |
 | `model` | string | The phone's model |
 
 ### `kdeconnect.mirror.video`

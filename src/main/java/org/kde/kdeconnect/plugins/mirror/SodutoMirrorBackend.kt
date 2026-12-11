@@ -17,6 +17,9 @@ internal interface SodutoMirrorBackend {
         fun onStarted(error: String?, log: String?)
         fun onVideo(data: ByteArray)
         fun onAudio(data: ByteArray)
+
+        /** Something the server reported that the user can do something about (see [SodutoMirrorRelay.RecentLog]) */
+        fun onNotice(code: String) {}
         fun onDeviceMessage(data: ByteArray)
         fun onEnded(exitCode: Int, log: String)
     }

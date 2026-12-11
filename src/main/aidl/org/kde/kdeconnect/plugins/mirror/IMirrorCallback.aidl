@@ -13,6 +13,9 @@ interface IMirrorCallback {
     // A piece of the control socket the server writes back (clipboard messages)
     void onDeviceMessage(in byte[] data);
 
+    // Trouble the server reported while it keeps running (see SodutoMirrorRelay.RecentLog)
+    void onNotice(String code);
+
     // The server stopped, or never got going. `log` holds the last lines it printed.
     void onEnded(int exitCode, String log);
 }
