@@ -24,7 +24,7 @@ import java.io.IOException
  */
 internal object SodutoMirrorShizukuHost {
     private const val TAG = "SodutoMirrorShizuku"
-    private const val SERVICE_VERSION = 2
+    private const val SERVICE_VERSION = 3
     private const val UPLOAD_CHUNK = 256 * 1024
 
     private val lock = Any()
@@ -140,6 +140,7 @@ internal class SodutoMirrorSession(
     private val callback = object : IMirrorCallback.Stub() {
         override fun onVideo(data: ByteArray) = listener.onVideo(data)
         override fun onAudio(data: ByteArray) = listener.onAudio(data)
+        override fun onNotice(code: String) = listener.onNotice(code)
         override fun onDeviceMessage(data: ByteArray) = listener.onDeviceMessage(data)
         override fun onEnded(exitCode: Int, log: String) = listener.onEnded(exitCode, log)
     }

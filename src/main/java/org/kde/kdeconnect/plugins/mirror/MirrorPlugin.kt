@@ -11,6 +11,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.serialization.json.JsonArray
@@ -49,7 +51,9 @@ class MirrorPlugin : Plugin() {
         get() = context.getString(R.string.pref_plugin_mirror_desc)
 
     // Virtual displays that take touch input need Android 10
-    override val minSdk: Int = Build.VERSION_CODES.Q
+    // Mirroring the screen works from Android 6 (with Shizuku); app windows (virtual displays) need Android 10, which
+    // startSession checks, so that older phones still get the feature they can have
+    override val minSdk: Int = Build.VERSION_CODES.M
 
     override val hasSettings: Boolean = true
 
@@ -66,6 +70,7 @@ class MirrorPlugin : Plugin() {
         val pipe: SodutoMirrorPipe,
         val audioPipe: SodutoMirrorPipe?,
         val video: Boolean,
+        val screen: Boolean,
     ) {
         var backend: SodutoMirrorBackend? = null
         var running = false
@@ -158,7 +163,9 @@ class MirrorPlugin : Plugin() {
                 return
             }
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        // Windows of apps live on a virtual display (Android 10); mirroring the screen itself needs nothing newer than 6
+        val screen = request.getString("mode", "apps") == "screen"
+        if (!screen && request.getBoolean("video", true) && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             sendStatus(id, STATE_ERROR, ERROR_UNSUPPORTED_ANDROID)
             return
         }
@@ -194,7 +201,7 @@ class MirrorPlugin : Plugin() {
             sendStatus(id, STATE_ERROR, ERROR_SERVER_FAILED)
             return
         }
-        val state = SessionState(id, request, SodutoMirrorPipe(), audioPipe, video)
+        val state = SessionState(id, request, SodutoMirrorPipe(), audioPipe, video, screen)
         val listener = sessionListener(state)
         val backend: SodutoMirrorBackend =
             if (shizukuReady) SodutoMirrorSession(context, listener) else SodutoMirrorAdbSession(context, listener)
@@ -204,7 +211,7 @@ class MirrorPlugin : Plugin() {
             activeOwner = this
         }
         sendStatus(id, STATE_STARTING, null)
-        backend.start(serverOptions(request, audioPipe != null, video))
+        backend.start(serverOptions(request, audioPipe != null, video, screen))
     }
 
     /** Wireless debugging isn't paired yet: a notification takes the user through it, then the sessions start */
@@ -217,9 +224,23 @@ class MirrorPlugin : Plugin() {
         }
     }
 
-    private fun serverOptions(request: NetworkPacket, audio: Boolean, video: Boolean): List<String> {
+    private fun serverOptions(request: NetworkPacket, audio: Boolean, video: Boolean, screen: Boolean): List<String> {
         if (!video) {
             return listOf("log_level=info", "video=false", "control=false", "audio=true", "audio_codec=raw", "audio_dup=false")
+        }
+        if (screen) {
+            // The phone's own screen: its size, capped to the longest side the computer asked for
+            return listOf(
+                "log_level=info",
+                "audio=$audio",
+                "audio_codec=raw",
+                "audio_dup=false",
+                "video_codec=h264",
+                "video_bit_rate=${request.getInt("bitrate", 8_000_000).coerceIn(1_000_000, 40_000_000)}",
+                "max_fps=${request.getInt("maxFps", 60).coerceIn(10, 120)}",
+                "max_size=${request.getInt("maxSize", 1920).coerceIn(480, 4096)}",
+                "clipboard_autosync=true",
+            )
         }
         val width = request.getInt("width", 540).coerceIn(240, 4096)
         val height = request.getInt("height", 1170).coerceIn(240, 4096)
@@ -264,6 +285,7 @@ class MirrorPlugin : Plugin() {
                 if (sessions[state.id] !== state) return
                 state.running = true
             }
+            refreshIndicator()
             if (state.video) {
                 device.sendPacket(NetworkPacket(PACKET_TYPE_VIDEO).apply {
                     this["session"] = state.id
@@ -285,6 +307,10 @@ class MirrorPlugin : Plugin() {
 
         override fun onAudio(data: ByteArray) {
             state.audioPipe?.write(data)
+        }
+
+        override fun onNotice(code: String) {
+            sendStatus(state.id, currentState(state.id), null, notice = code)
         }
 
         override fun onDeviceMessage(data: ByteArray) {
@@ -313,7 +339,24 @@ class MirrorPlugin : Plugin() {
         }
         state.pipe.finish()
         state.audioPipe?.finish()
-        state.backend?.stop()
+        refreshIndicator()
+        val backend = state.backend
+        if (state.screen && backend != null) {
+            // The screen may have been turned off for the mirroring: turn it back on before the server goes
+            backend.sendControl(byteArrayOf(CONTROL_SET_DISPLAY_POWER, 1))
+            Handler(Looper.getMainLooper()).postDelayed({ backend.stop() }, 250)
+        } else {
+            backend?.stop()
+        }
+    }
+
+    /** The notification (and badge) follow the open windows: audio-only sessions don't count */
+    private fun refreshIndicator() {
+        val (windows, screen) = synchronized(lock) {
+            val shown = sessions.values.filter { it.video }
+            shown.size to shown.any { it.screen }
+        }
+        SodutoMirrorIndicator.update(context, device.name, windows, screen)
     }
 
     private fun stopSession(id: Int) {
@@ -329,11 +372,14 @@ class MirrorPlugin : Plugin() {
         all.forEach { releaseSession(it) }
     }
 
-    private fun sendStatus(id: Int, state: String, error: String?, log: String? = null) {
+    private fun sendStatus(id: Int, state: String, error: String?, log: String? = null, notice: String? = null) {
         val np = NetworkPacket(PACKET_TYPE_STATUS)
         np["session"] = id
         np["state"] = state
         if (error != null) np["error"] = error
+        if (notice != null) np["notice"] = notice
+        np["screenMirroring"] = true
+        np["appWindows"] = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         if (!log.isNullOrEmpty()) np["log"] = log
         np["shizukuInstalled"] = SodutoShizuku.isInstalled(context)
         np["shizukuRunning"] = SodutoShizuku.isBinderAlive()
@@ -413,9 +459,17 @@ class MirrorPlugin : Plugin() {
         private const val ERROR_SERVER_FAILED = "server_failed"
 
         private const val ICON_SIZE = 96
+        private const val CONTROL_SET_DISPLAY_POWER: Byte = 10
         private const val MAX_SESSIONS = 5
 
         /** The phone has one set of Shizuku-side helpers: one mirroring session at a time. */
         @Volatile private var activeOwner: MirrorPlugin? = null
+
+        /** The Stop button of the notification: closes every window, and tells the computer */
+        fun stopFromPhone() {
+            val owner = activeOwner ?: return
+            val ids = synchronized(owner.lock) { owner.sessions.keys.toList() }
+            ids.forEach { owner.stopSession(it) }
+        }
     }
 }

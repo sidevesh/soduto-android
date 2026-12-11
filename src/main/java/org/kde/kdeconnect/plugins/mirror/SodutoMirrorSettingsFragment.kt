@@ -8,9 +8,11 @@ package org.kde.kdeconnect.plugins.mirror
 
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.preference.Preference
+import androidx.preference.SwitchPreference
 import org.kde.kdeconnect.plugins.clipboard.SodutoShizuku
 import org.kde.kdeconnect.ui.PluginSettingsFragment
 import org.kde.kdeconnect_tp.R
@@ -33,6 +35,21 @@ class SodutoMirrorSettingsFragment : PluginSettingsFragment() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         super.onCreatePreferences(savedInstanceState, rootKey)
         statusPreference = preferenceScreen.findPreference(getString(R.string.mirror_preference_key_status))
+        findPreference<SwitchPreference>(getString(R.string.mirror_preference_key_badge))?.apply {
+            isChecked = SodutoMirrorIndicator.isBadgeEnabled(requireContext())
+            setOnPreferenceChangeListener { _, newValue ->
+                val on = newValue == true
+                SodutoMirrorIndicator.setBadgeEnabled(requireContext(), on)
+                if (on && !Settings.canDrawOverlays(requireContext())) {
+                    // The badge is drawn over other apps: Android wants the user to allow that on its own screen
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${requireContext().packageName}".toUri()))
+                    } catch (_: Exception) {
+                    }
+                }
+                true
+            }
+        }
         statusPreference?.setOnPreferenceClickListener {
             onStatusClicked()
             true

@@ -94,4 +94,11 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="mirror_adb_pairing_done_text">이제 휴대전화 미러링을 시작할 수 있습니다.</string>
     <string name="mirror_adb_pairing_failed">페어링 실패</string>
     <string name="mirror_adb_pairing_failed_text">코드를 확인하거나 페어링 대화상자를 다시 여세요.</string>
+    <string name="mirror_indicator_channel">휴대전화 미러링</string>
+    <string name="mirror_indicator_title">휴대전화 미러링 중</string>
+    <string name="mirror_indicator_apps" formatted="true">%1$s에 앱을 표시하는 중</string>
+    <string name="mirror_indicator_screen" formatted="true">%1$s이(가) 이 화면을 보고 제어하는 중</string>
+    <string name="mirror_indicator_stop">중지</string>
+    <string name="mirror_badge_title">화면에 배지 표시</string>
+    <string name="mirror_badge_summary">컴퓨터가 이 화면을 미러링하는 동안 상단에 작은 라벨을 표시합니다. 다른 앱 위에 표시하는 권한이 필요합니다.</string>
 </resources>

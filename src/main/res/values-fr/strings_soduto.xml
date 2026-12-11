@@ -94,4 +94,11 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="mirror_adb_pairing_done_text">La recopie du téléphone peut démarrer.</string>
     <string name="mirror_adb_pairing_failed">Échec de l\'association</string>
     <string name="mirror_adb_pairing_failed_text">Vérifiez le code ou rouvrez la boîte de dialogue.</string>
+    <string name="mirror_indicator_channel">Recopie du téléphone</string>
+    <string name="mirror_indicator_title">La recopie du téléphone est active</string>
+    <string name="mirror_indicator_apps" formatted="true">Applications affichées sur %1$s</string>
+    <string name="mirror_indicator_screen" formatted="true">%1$s voit et contrôle cet écran</string>
+    <string name="mirror_indicator_stop">Arrêter</string>
+    <string name="mirror_badge_title">Afficher un badge sur l\'écran</string>
+    <string name="mirror_badge_summary">Pendant qu\'un ordinateur recopie cet écran, affiche une petite étiquette en haut. Nécessite l\'autorisation de s\'afficher par-dessus les autres applications.</string>
 </resources>

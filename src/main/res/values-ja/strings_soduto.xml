@@ -94,4 +94,11 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <string name="mirror_adb_pairing_done_text">スマートフォンのミラーリングを開始できます。</string>
     <string name="mirror_adb_pairing_failed">ペアリングに失敗しました</string>
     <string name="mirror_adb_pairing_failed_text">コードを確認するか、ペアリングのダイアログをもう一度開いてください。</string>
+    <string name="mirror_indicator_channel">スマートフォンのミラーリング</string>
+    <string name="mirror_indicator_title">ミラーリング中です</string>
+    <string name="mirror_indicator_apps" formatted="true">%1$s にアプリを表示しています</string>
+    <string name="mirror_indicator_screen" formatted="true">%1$s がこの画面を表示・操作しています</string>
+    <string name="mirror_indicator_stop">停止</string>
+    <string name="mirror_badge_title">画面にバッジを表示</string>
+    <string name="mirror_badge_summary">コンピューターがこの画面をミラーリングしている間、上部に小さなラベルを表示します。他のアプリの上に表示する権限が必要です。</string>
 </resources>

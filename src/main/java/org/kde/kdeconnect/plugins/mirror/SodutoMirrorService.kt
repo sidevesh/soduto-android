@@ -99,7 +99,12 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
         private val socketName = "scrcpy_%08x".format(scid)
         private val listener = LocalServerSocket(socketName)
         private val process: Process
-        private val log = SodutoMirrorRelay.RecentLog(TAG)
+        private val log = SodutoMirrorRelay.RecentLog(TAG) { code ->
+            try {
+                callback.onNotice(code)
+            } catch (_: RemoteException) {
+            }
+        }
 
         @Volatile private var closed = false
         @Volatile private var controlOut: OutputStream? = null

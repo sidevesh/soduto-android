@@ -27,7 +27,7 @@ internal class SodutoMirrorAdbSession(
 ) : SodutoMirrorBackend {
 
     private val context = context.applicationContext
-    private val log = SodutoMirrorRelay.RecentLog(TAG)
+    private val log = SodutoMirrorRelay.RecentLog(TAG) { listener.onNotice(it) }
 
     @Volatile private var closed = false
     private var acquired = false
