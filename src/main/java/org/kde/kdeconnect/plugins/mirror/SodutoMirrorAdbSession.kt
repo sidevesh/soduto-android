@@ -27,7 +27,7 @@ internal class SodutoMirrorAdbSession(
 ) : SodutoMirrorBackend {
 
     private val context = context.applicationContext
-    private val recentLog = ArrayDeque<String>()
+    private val log = SodutoMirrorRelay.RecentLog(TAG)
 
     @Volatile private var closed = false
     private var acquired = false
@@ -92,7 +92,7 @@ internal class SodutoMirrorAdbSession(
                 "${SodutoMirrorBackend.SERVER_VERSION} ${arguments.joinToString(" ")}"
             val shellStream = manager.openStream("shell:$command")
             shell = shellStream
-            thread("soduto-mirror-adb-log") { readLog(shellStream.openInputStream()) }
+            SodutoMirrorRelay.daemon("soduto-mirror-adb-log") { readLog(shellStream.openInputStream()) }
 
             // The server listens once it is up: video socket first, then audio, then control, each if it is on
             val withVideo = !options.contains("video=false")
@@ -107,16 +107,16 @@ internal class SodutoMirrorAdbSession(
 
             started = true
             listener.onStarted(null, null)
-            if (controlStream != null) thread("soduto-mirror-adb-device") { pump(controlStream.openInputStream()) { listener.onDeviceMessage(it) } }
+            if (controlStream != null) SodutoMirrorRelay.daemon("soduto-mirror-adb-device") { relay(controlStream) { listener.onDeviceMessage(it) } }
             if (audioStream != null) {
-                thread("soduto-mirror-adb-audio") {
-                    pump(audioStream.openInputStream()) { listener.onAudio(it) }
+                SodutoMirrorRelay.daemon("soduto-mirror-adb-audio") {
+                    relay(audioStream) { listener.onAudio(it) }
                     // An audio-only session ends with its audio
                     if (videoStream == null) end(0)
                 }
             }
             if (videoStream != null) {
-                pump(videoStream.openInputStream()) { listener.onVideo(it) }
+                relay(videoStream) { listener.onVideo(it) }
                 end(0)
             }
         } catch (e: Exception) {
@@ -141,30 +141,13 @@ internal class SodutoMirrorAdbSession(
     }
 
     private fun readLog(input: InputStream) {
-        try {
-            input.bufferedReader().forEachLine { line ->
-                Log.i(TAG, "scrcpy: $line")
-                synchronized(recentLog) {
-                    recentLog.addLast(line)
-                    while (recentLog.size > LOG_LINES) recentLog.removeFirst()
-                }
-            }
-        } catch (_: IOException) {
-        }
+        log.collect(input)
         // The server's shell ended: it either never got going or the session is over
         if (!started) fail("server_failed") else end(0)
     }
 
-    private inline fun pump(input: InputStream, deliver: (ByteArray) -> Unit) {
-        val buffer = ByteArray(CHUNK_SIZE)
-        try {
-            while (!closed) {
-                val n = input.read(buffer)
-                if (n < 0) break
-                if (n > 0) deliver(buffer.copyOf(n))
-            }
-        } catch (_: IOException) {
-        }
+    private inline fun relay(stream: AdbStream, crossinline deliver: (ByteArray) -> Unit) {
+        SodutoMirrorRelay.pump(stream.openInputStream(), { closed }) { deliver(it) }
     }
 
     override fun sendControl(message: ByteArray) {
@@ -192,23 +175,16 @@ internal class SodutoMirrorAdbSession(
 
     private fun fail(error: String, detail: String? = null) {
         if (closed) return
-        val log = detail ?: synchronized(recentLog) { recentLog.joinToString("\n") }
+        val text = detail ?: log.text()
         stop()
-        listener.onStarted(error, log)
+        listener.onStarted(error, text)
     }
 
     private fun end(exitCode: Int) {
         if (closed) return
-        val log = synchronized(recentLog) { recentLog.joinToString("\n") }
+        val text = log.text()
         stop()
-        listener.onEnded(exitCode, log)
-    }
-
-    private fun thread(name: String, block: () -> Unit) {
-        Thread(block, name).apply {
-            isDaemon = true
-            start()
-        }
+        listener.onEnded(exitCode, text)
     }
 
     private companion object {
@@ -216,7 +192,5 @@ internal class SodutoMirrorAdbSession(
         const val CONNECT_TIMEOUT_MS = 8_000L
         const val CONNECT_ATTEMPTS = 60
         const val CONNECT_RETRY_MS = 100L
-        const val CHUNK_SIZE = 32 * 1024
-        const val LOG_LINES = 12
     }
 }
