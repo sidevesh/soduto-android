@@ -99,7 +99,7 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
         private val socketName = "scrcpy_%08x".format(scid)
         private val listener = LocalServerSocket(socketName)
         private val process: Process
-        private val recentLog = ArrayDeque<String>()
+        private val log = SodutoMirrorRelay.RecentLog(TAG)
 
         @Volatile private var closed = false
         @Volatile private var controlOut: OutputStream? = null
@@ -128,21 +128,12 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
         }
 
         fun begin() {
-            thread("soduto-mirror-log") { readLog() }
-            thread("soduto-mirror-accept") { acceptAndRelay() }
+            SodutoMirrorRelay.daemon("soduto-mirror-log") { readLog() }
+            SodutoMirrorRelay.daemon("soduto-mirror-accept") { acceptAndRelay() }
         }
 
         private fun readLog() {
-            try {
-                process.inputStream.bufferedReader().forEachLine { line ->
-                    Log.i(TAG, "scrcpy: $line")
-                    synchronized(recentLog) {
-                        recentLog.addLast(line)
-                        while (recentLog.size > LOG_LINES) recentLog.removeFirst()
-                    }
-                }
-            } catch (_: IOException) {
-            }
+            log.collect(process.inputStream)
             val code = try {
                 process.waitFor()
             } catch (_: InterruptedException) {
@@ -180,27 +171,22 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
                 val c = if (withControl) acceptTrusted().also { control = it } else null
                 listener.close()
                 controlOut = c?.outputStream
-                if (c != null) thread("soduto-mirror-device") { pump(c) { callback.onDeviceMessage(it) } }
-                if (a != null) thread("soduto-mirror-audio") { pump(a) { callback.onAudio(it) } }
-                if (v != null) thread("soduto-mirror-video") { pump(v) { callback.onVideo(it) } }
+                if (c != null) SodutoMirrorRelay.daemon("soduto-mirror-device") { relay(c) { callback.onDeviceMessage(it) } }
+                if (a != null) SodutoMirrorRelay.daemon("soduto-mirror-audio") { relay(a) { callback.onAudio(it) } }
+                if (v != null) SodutoMirrorRelay.daemon("soduto-mirror-video") { relay(v) { callback.onVideo(it) } }
             } catch (_: IOException) {
                 // Closed, or the server died before it connected: the log reader reports the exit
             }
         }
 
-        private inline fun pump(socket: LocalSocket, deliver: (ByteArray) -> Unit) {
-            val input = socket.inputStream
-            val buffer = ByteArray(CHUNK_SIZE)
-            try {
-                while (!closed) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    if (n > 0) deliver(buffer.copyOf(n))
+        private inline fun relay(socket: LocalSocket, crossinline deliver: (ByteArray) -> Unit) {
+            SodutoMirrorRelay.pump(socket.inputStream, { closed }) {
+                try {
+                    deliver(it)
+                } catch (_: RemoteException) {
+                    // The app is gone
+                    close()
                 }
-            } catch (_: IOException) {
-            } catch (_: RemoteException) {
-                // The app is gone
-                close()
             }
         }
 
@@ -217,10 +203,10 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
 
         private fun end(exitCode: Int) {
             if (closed) return
-            val log = synchronized(recentLog) { recentLog.joinToString("\n") }
+            val text = log.text()
             close()
             try {
-                callback.onEnded(exitCode, log)
+                callback.onEnded(exitCode, text)
             } catch (_: RemoteException) {
             }
         }
@@ -234,18 +220,9 @@ class SodutoMirrorService : ISodutoMirrorService.Stub() {
             try { control?.close() } catch (_: IOException) {}
             process.destroy()
         }
-
-        private fun thread(name: String, block: () -> Unit) {
-            Thread(block, name).apply {
-                isDaemon = true
-                start()
-            }
-        }
     }
 
     private companion object {
         const val TAG = "SodutoMirrorService"
-        const val CHUNK_SIZE = 32 * 1024
-        const val LOG_LINES = 12
     }
 }
