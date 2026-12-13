@@ -459,7 +459,7 @@ class MirrorPlugin : Plugin() {
         private const val ERROR_IN_USE = "in_use"
         private const val ERROR_SERVER_FAILED = "server_failed"
 
-        private const val ICON_SIZE = 96
+        private const val ICON_SIZE = 192
         private const val CONTROL_SET_DISPLAY_POWER: Byte = 10
         private const val MAX_SESSIONS = 5
 
