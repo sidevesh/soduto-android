@@ -7,6 +7,8 @@ package org.kde.kdeconnect.plugins.inputdevicesreceiver
 
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.Display
 import androidx.annotation.RequiresApi
@@ -113,12 +115,19 @@ class InputDevicesReceiverPlugin : Plugin() {
                 }
             }
             mouseReceiverPlugin.onPacketReceived(packet)
-        } else if (np.type == PACKET_TYPE_MOUSEPAD_REQUEST && np.has("dx") && Cursor.enterEdge != NONE_EDGE) {
-            when (Cursor.enterEdge) {
-                TOP_EDGE -> if (Cursor.y == 0) release(Cursor.x, 0)
-                LEFT_EDGE -> if (Cursor.x == 0) release(0, Cursor.y)
-                RIGHT_EDGE -> if (Cursor.x == metrics.widthPixels) release(0, Cursor.y)
-                BOTTOM_EDGE -> if (Cursor.y == metrics.heightPixels) release(Cursor.x, 0)
+        } else if (np.type == PACKET_TYPE_MOUSEPAD_REQUEST && np.has("dx") && Cursor.enterEdge != NONE_EDGE && !np.getBoolean("scroll")) {
+            val dx = np.getDouble("dx")
+            val dy = np.getDouble("dy")
+            // The pointer's position is updated by MouseReceiverPlugin, which may handle this packet after this
+            // plugin does: look at it once both have, and hand control back when this move pushed it out of the
+            // edge it came in through (arriving at the edge with the last move counts)
+            Handler(Looper.getMainLooper()).post {
+                when (Cursor.enterEdge) {
+                    TOP_EDGE -> if (Cursor.y <= 0 && dy < 0) release(Cursor.x, 0)
+                    LEFT_EDGE -> if (Cursor.x <= 0 && dx < 0) release(0, Cursor.y)
+                    RIGHT_EDGE -> if (Cursor.x >= metrics.widthPixels && dx > 0) release(0, Cursor.y)
+                    BOTTOM_EDGE -> if (Cursor.y >= metrics.heightPixels && dy > 0) release(Cursor.x, 0)
+                }
             }
         }
         return true
