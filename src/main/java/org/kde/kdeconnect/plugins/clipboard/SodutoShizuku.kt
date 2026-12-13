@@ -9,6 +9,7 @@ package org.kde.kdeconnect.plugins.clipboard
 import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
@@ -50,11 +51,45 @@ internal object SodutoShizuku {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_PREFER_LOGS, logs).apply()
     }
 
-    fun isInstalled(context: Context): Boolean = try {
-        context.packageManager.getPackageInfo(PACKAGE_NAME, 0)
-        true
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
+    /** The permission every Shizuku (and fork) defines, which apps ask for in order to use it */
+    private const val API_PERMISSION = "moe.shizuku.manager.permission.API_V23"
+
+    /** Shizuku, or a fork of it such as Shizuku Next, is installed */
+    fun isInstalled(context: Context): Boolean = managerPackage(context) != null
+
+    /** The installed Shizuku's package: the usual one, or whichever app defines Shizuku's permission */
+    private fun managerPackage(context: Context): String? {
+        val packageManager = context.packageManager
+        try {
+            packageManager.getPackageInfo(PACKAGE_NAME, 0)
+            return PACKAGE_NAME
+        } catch (_: PackageManager.NameNotFoundException) {
+        }
+        return try {
+            packageManager.getPermissionInfo(API_PERMISSION, 0).packageName
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** What opens the Shizuku app, so it can be started or the permission set */
+    fun managerLaunchIntent(context: Context): Intent? =
+        managerPackage(context)?.let { context.packageManager.getLaunchIntentForPackage(it) }
+
+    /**
+     * Shizuku sends its connection to an app shortly after the app's process starts, so right after Soduto
+     * wakes it can still be on its way: wait a moment for it
+     */
+    fun awaitBinder(timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!isBinderAlive() && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(100)
+            } catch (_: InterruptedException) {
+                break
+            }
+        }
+        return isBinderAlive()
     }
 
     /** Shizuku is running and reachable. */

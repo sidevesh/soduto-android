@@ -79,6 +79,14 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
+    <!-- Lets the phone mirroring plugin list the launcher apps even where package visibility is filtered -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -186,6 +194,16 @@ SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted
 
         <receiver android:name="org.kde.kdeconnect.plugins.mirror.SodutoMirrorStopReceiver"
             android:exported="false" />
+
+        <!-- Shizuku (and forks such as Shizuku Next) hand an app their connection through this provider; without
+             it Shizuku never reaches Soduto and never offers its "allow this app" prompt -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <receiver android:name="org.kde.kdeconnect.KdeConnectBroadcastReceiver"
             android:exported="true">

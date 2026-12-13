@@ -44,6 +44,7 @@ import org.kde.kdeconnect.extensions.setupBottomPadding
 import org.kde.kdeconnect.helpers.CreateFileParams
 import org.kde.kdeconnect.helpers.CreateFileResultContract
 import org.kde.kdeconnect.helpers.DeviceHelper
+import org.kde.kdeconnect.helpers.SodutoDeviceName
 import org.kde.kdeconnect.helpers.DeviceHelper.getDeviceName
 import org.kde.kdeconnect.helpers.NotificationHelper
 import org.kde.kdeconnect.ui.ThemeUtil.applyTheme
@@ -124,6 +125,8 @@ class SettingsFragment : PreferenceFragmentCompat() {
             }
             else {
                 summary = new
+                // A name the user typed stays, instead of giving way to the one in Android's settings
+                SodutoDeviceName.markAuto(context, false)
                 true
             }
         }

@@ -169,6 +169,7 @@ class MirrorPlugin : Plugin() {
             sendStatus(id, STATE_ERROR, ERROR_UNSUPPORTED_ANDROID)
             return
         }
+        if (!SodutoShizuku.isBinderAlive() && SodutoShizuku.isInstalled(context)) SodutoShizuku.awaitBinder(2000)
         val shizukuReady = SodutoShizuku.isBinderAlive() && !SodutoShizuku.isUnsupported() && SodutoShizuku.hasPermission()
         val adbPaired = SodutoMirrorAdb.isSupported() && SodutoMirrorAdb.isPaired(context)
         if (!shizukuReady) {

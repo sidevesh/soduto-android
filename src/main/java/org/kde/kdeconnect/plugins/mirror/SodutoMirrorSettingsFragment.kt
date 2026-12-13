@@ -95,7 +95,7 @@ class SodutoMirrorSettingsFragment : PluginSettingsFragment() {
         val context = requireContext()
         when {
             !SodutoShizuku.isBinderAlive() -> {
-                val intent = context.packageManager.getLaunchIntentForPackage(SodutoShizuku.PACKAGE_NAME)
+                val intent = SodutoShizuku.managerLaunchIntent(context)
                     ?: Intent(Intent.ACTION_VIEW, SodutoShizuku.DOWNLOAD_URL.toUri())
                 try {
                     startActivity(intent)
@@ -106,7 +106,7 @@ class SodutoMirrorSettingsFragment : PluginSettingsFragment() {
             !SodutoShizuku.hasPermission() -> {
                 if (SodutoShizuku.isPermissionPermanentlyDenied()) {
                     Toast.makeText(context, R.string.clipboard_shizuku_permission_denied, Toast.LENGTH_LONG).show()
-                    context.packageManager.getLaunchIntentForPackage(SodutoShizuku.PACKAGE_NAME)?.let {
+                    SodutoShizuku.managerLaunchIntent(context)?.let {
                         try {
                             startActivity(it)
                         } catch (_: Exception) {

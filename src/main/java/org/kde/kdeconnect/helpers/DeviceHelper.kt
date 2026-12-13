@@ -68,6 +68,7 @@ object DeviceHelper {
 
     fun getDeviceName(context: Context): String {
         val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        SodutoDeviceName.resolve(context, preferences, KEY_DEVICE_NAME_PREFERENCE, KEY_DEVICE_NAME_FETCHED_FROM_THE_INTERNET)?.let { return it }
         if (!preferences.contains(KEY_DEVICE_NAME_PREFERENCE)
             && !preferences.getBoolean(KEY_DEVICE_NAME_FETCHED_FROM_THE_INTERNET, false)
             && !fetchingName
@@ -106,6 +107,7 @@ object DeviceHelper {
                             Log.i("DeviceHelper", "Got device name: $deviceName")
                             // Update the shared preference. Places that display the name should be listening to this change and update it
                             setDeviceName(context, deviceName)
+                            SodutoDeviceName.markAuto(context, true)
                             found = true
                             break
                         }
