@@ -396,6 +396,12 @@ class MirrorPlugin : Plugin() {
 
     /** The launcher apps as a JSON array in the payload: package, label and a PNG icon. */
     private fun sendApps() {
+        val appWindows = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        if (!appWindows) {
+            // No virtual displays before Android 10: there are no app windows to offer, only what the phone can do
+            device.sendPacket(NetworkPacket(PACKET_TYPE_APPS).apply { putCapabilities(this, 0) })
+            return
+        }
         val pm = context.packageManager
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val seen = HashSet<String>()
@@ -424,9 +430,17 @@ class MirrorPlugin : Plugin() {
         val body: JsonObject = buildJsonObject { put("apps", apps) }
         val bytes = body.toString().toByteArray(Charsets.UTF_8)
         device.sendPacket(NetworkPacket(PACKET_TYPE_APPS).apply {
-            this["count"] = entries.size
+            putCapabilities(this, entries.size)
             payload = NetworkPacket.Payload(bytes)
         })
+    }
+
+    /** What this phone can do, so the computer only offers what will work (see the protocol notes) */
+    private fun putCapabilities(np: NetworkPacket, count: Int) {
+        np["count"] = count
+        np["appWindows"] = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        np["audio"] = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        np["sdk"] = Build.VERSION.SDK_INT
     }
 
     override val supportedPacketTypes: Array<String> =

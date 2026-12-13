@@ -474,7 +474,9 @@ Sent by the phone. `data` is a Base64 piece of what the server writes back on it
 
 ### `kdeconnect.mirror.apps.request` and `kdeconnect.mirror.apps`
 
-The client asks for the apps it can start; the phone answers with `count` and a payload holding a JSON object `{"apps": [{"package", "label", "icon"}]}`, sorted by label, `icon` a Base64 PNG of 96 × 96 pixels.
+The client asks for the apps it can start; the phone answers with `count` and a payload holding a JSON object `{"apps": [{"package", "label", "icon"}]}`, sorted by label, `icon` a Base64 PNG of 192 × 192 pixels.
+
+The answer also says what the phone can do, so the client only offers what will work: `appWindows` (boolean: apps can be shown in windows of their own, Android 10 and later), `audio` (boolean: the phone's sound can be forwarded, Android 11 and later) and `sdk` (the Android API level). Without `appWindows` there is no payload: the phone's own screen is all it can mirror. A client that doesn't get these fields assumes everything works.
 
 
 ---
